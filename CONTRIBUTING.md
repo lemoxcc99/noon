@@ -36,3 +36,28 @@ NOON_LISTENING_MODES_ROUND_TRIP=1 swift test --filter ListeningModesHardwareTest
 - 说明用户可见的变化、验证过的 macOS 版本和未覆盖的设备或场景。
 - 改动交互时，检查中英文、深浅外观、断开连接和快捷键冲突。展示截图时先去掉个人设备名、账户信息和桌面内容。
 - 使用 `git diff --cached --stat` 和 `git diff --cached --check` 检查暂存内容。不要加入本机构建产物、证书、签名密钥、偏好、诊断日志或未获授权的素材。
+
+## 发布 Noon
+
+将要发布的提交先推到 `main`。仓库所有者推送一个新的版本标签，GitHub Actions 就会在 Apple Silicon 上测试、打包并发布。以下命令以当前提交为例，运行前请换成要发布的版本。
+
+```sh
+git tag -a v0.1.1 -m "Noon 0.1.1"
+git push origin refs/tags/v0.1.1
+```
+
+- `v1.2.3` 创建正式版。`v1.2.3-alpha.1`、`v1.2.3-beta.1` 和 `v1.2.3-rc.1` 创建预发行版。每次只推一个新标签。分支推送、删除或移动标签都不会发布。
+- 标签决定 DMG 文件名和应用版本，应用的版本字段只取三段数字。构建号使用工作流运行编号加一，第一版手工发布用过构建号 1。
+- 发布说明包含安装链接、系统要求、临时签名提示和 GitHub 自动生成的更新记录。当前构建没有 Apple 公证，不需要配置开发者凭据。
+- 工作流在草稿中上传一个 DMG，核对标签指向和文件摘要后才发布。已发布的同名版本不会被覆盖。若上传失败并留下草稿，先检查该草稿与运行日志，清理失败的草稿后在 Actions 重跑原任务，不必移动标签。
+
+### 只验证打包
+
+在 GitHub 的 **Actions → Release Noon → Run workflow** 输入版本标签即可演练。手动运行只生成保留 3 天的构建产物，不会创建 Git 标签或 Release。
+
+在本机也可以从仓库根目录运行以下命令。需要 Python 3 和 macOS 开发工具，产物位于 `dist/`。
+
+```sh
+python3 -B -m unittest discover -s Tests/Release
+python3 Scripts/release.py build v0.1.1-beta.1
+```

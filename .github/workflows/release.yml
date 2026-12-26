@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Release Noon
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '仅打包验证，不创建标签或 Release'
+        type: string
+        required: true
+        default: v0.0.0-beta.1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: noon-release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.ref_type == 'tag' && github.event.created && !github.event.deleted))
+    runs-on: macos-26
+    timeout-minutes: 20
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check version and source commit
+        id: source
+        run: |
+          python3 -B -c 'import os; from Scripts.release import version; version(os.environ["TAG"])'
+          commit="$(git rev-parse HEAD)"
+          test "$commit" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$commit" = "$(git rev-parse "refs/tags/$TAG^{commit}")"
+            git merge-base --is-ancestor "$commit" origin/main
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Run tests
+        env:
+          NOON_DESKTOP_TESTS: '0'
+          NOON_LISTENING_MODES_ROUND_TRIP: '0'
+        run: |
+          python3 -B -m unittest discover -s Tests/Release
+          swift test
+
+      - name: Build and verify Apple Silicon disk image
+        id: package
+        run: python3 Scripts/release.py build "$TAG"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noon-dmg
+          path: ${{ steps.package.outputs.image }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: noon-dmg
+          path: dist
+
+      - name: Verify tag and DMG, then publish from a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_COMMIT: ${{ needs.build.outputs.commit }}
+          DMG_SHA256: ${{ needs.build.outputs.sha256 }}
+        run: python3 Scripts/release.py publish "$TAG"

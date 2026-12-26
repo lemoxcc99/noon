@@ -5,6 +5,12 @@ set -euo pipefail
 CONFIGURATION="debug"
 APP_NAME="Noon Dev"
 BUNDLE_IDENTIFIER="app.noon.dev"
+VERSION="${NOON_VERSION:-0.1.0}"
+BUILD_NUMBER="${NOON_BUILD_NUMBER:-1}"
+if [[ ! "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ || ! "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Expected NOON_VERSION=x.y.z and a positive integer NOON_BUILD_NUMBER" >&2
+    exit 1
+fi
 
 for argument in "$@"; do
     case "$argument" in
@@ -68,9 +74,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>${BUILD_NUMBER}</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSUIElement</key>
