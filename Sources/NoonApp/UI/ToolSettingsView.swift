@@ -1,0 +1,256 @@
+import SwiftUI
+
+struct ToolSettingsView: View {
+    let session: SettingsSession
+    private var tools: ToolRuntime { session.tools }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            sidebar
+            Rectangle().fill(NoonPalette.hairline).frame(width: 0.5)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        switch session.selection {
+                        case .catalog:
+                            catalog
+                        case .shortcuts:
+                            shortcuts
+                        case .tool(let id):
+                            if let entry = tools.catalog.first(where: { $0.id == id }) {
+                                toolDetail(entry)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: 660, alignment: .topLeading)
+                    .padding(.horizontal, 32)
+                    .padding(.top, 45)
+                    .padding(.bottom, 30)
+                    .frame(maxWidth: .infinity, alignment: .top)
+                }
+                .id(session.selection)
+                .background(NoonPalette.canvas)
+                .onChange(of: session.selection, initial: true) { _, page in
+                    if page == .shortcuts, let current = tools.current {
+                        proxy.scrollTo(current.id)
+                    }
+                }
+            }
+        }
+        .foregroundStyle(NoonPalette.ink)
+        .ignoresSafeArea()
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                NoonMarkView(size: 24)
+                Text("Noon").font(.system(size: 18, weight: .semibold))
+            }
+            .padding(.leading, 19)
+            .padding(.top, 48)
+            .padding(.bottom, 23)
+
+            VStack(alignment: .leading, spacing: 3) {
+                item(localized("Manage Tools"), "square.grid.2x2", .catalog)
+                item(localized("Shortcuts"), "keyboard", .shortcuts)
+            }
+            .padding(.horizontal, 10)
+
+            Text(localized("Tools"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(NoonPalette.mute)
+                .padding(.horizontal, 22)
+                .padding(.top, 23)
+                .padding(.bottom, 7)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(tools.catalog) { entry in
+                            item(entry.title, entry.symbol, .tool(entry.id))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 12)
+                }
+                .onChange(of: session.selection, initial: true) { _, page in
+                    if case .tool = page { proxy.scrollTo(page) }
+                }
+            }
+        }
+        .frame(width: 188)
+        .background(NoonPalette.sidebar)
+    }
+
+    private func item(_ title: String, _ symbol: String, _ destination: SettingsDestination) -> some View {
+        let selected = session.selection == destination
+        return Button { session.select(destination) } label: {
+            HStack(spacing: 9) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 20)
+                Text(title)
+                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? NoonPalette.ink : NoonPalette.body)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 34)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(QuietButtonStyle(active: selected))
+        .help(title)
+        .id(destination)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func heading(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(.system(size: 24, weight: .semibold))
+            Text(detail).font(.system(size: 13)).foregroundStyle(NoonPalette.mute)
+        }
+        .padding(.bottom, 26)
+    }
+
+    private var catalog: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            heading(localized("Manage Tools"), localized("Show the tools you use in the menu bar."))
+            VStack(spacing: 0) {
+                ForEach(tools.catalog) { entry in
+                    HStack(spacing: 12) {
+                        Button { session.select(.tool(entry.id)) } label: {
+                            HStack(spacing: 13) {
+                                Image(systemName: entry.symbol)
+                                    .font(.system(size: 22, weight: .medium))
+                                    .frame(width: 35)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.title).font(.system(size: 14, weight: .semibold))
+                                    Text(entry.summary).font(.system(size: 12)).foregroundStyle(NoonPalette.mute)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(localized("Open tool settings"))
+                        enableSwitch(entry)
+                        Button { session.select(.tool(entry.id)) } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .frame(width: 24, height: 28)
+                        }
+                        .buttonStyle(QuietButtonStyle())
+                        .accessibilityLabel(entry.title)
+                    }
+                    .padding(.leading, 15)
+                    .padding(.trailing, 10)
+                    .frame(minHeight: 74)
+                    if entry.id != tools.catalog.last?.id { separator }
+                }
+            }
+            .settingsGroup()
+        }
+    }
+
+    private var shortcuts: some View {
+        let entries = tools.enabled.filter { $0.shortcutTitle != nil && tools.tool($0.id)?.shortcutBindings != nil }
+        return VStack(alignment: .leading, spacing: 0) {
+            heading(localized("Shortcuts"), localized("Global shortcuts work across apps."))
+            if entries.isEmpty {
+                Text(localized("Enable a tool to set its shortcut."))
+                    .font(.system(size: 13))
+                    .foregroundStyle(NoonPalette.mute)
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .settingsGroup()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(entries) { entry in
+                        if let binding = tools.tool(entry.id)?.shortcutBindings {
+                            ShortcutRow(session: session, entry: entry, bindings: binding, showTool: true)
+                                .id(entry.id)
+                        }
+                        if entry.id != entries.last?.id { separator }
+                    }
+                }
+                .settingsGroup()
+            }
+        }
+    }
+
+    private func toolDetail(_ entry: ToolRegistration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ToolBanner(entry: entry)
+                .padding(.bottom, 24)
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(localized("Enable this tool")).font(.system(size: 13.5, weight: .medium))
+                    Text(entry.shortcutTitle == nil ? localized("Show in the menu bar.") : localized("Show in the menu bar and enable shortcuts."))
+                        .font(.system(size: 12))
+                        .foregroundStyle(NoonPalette.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                enableSwitch(entry)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 70)
+            .settingsGroup()
+
+            if let content = tools.tool(entry.id)?.settingsContent {
+                content.padding(.top, 20)
+            }
+
+            if let action = entry.shortcutTitle {
+                Text(localized("Global Shortcut"))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(NoonPalette.mute)
+                    .padding(.leading, 3)
+                    .padding(.top, 25)
+                    .padding(.bottom, 9)
+                if let binding = tools.tool(entry.id)?.shortcutBindings {
+                    ShortcutRow(session: session, entry: entry, bindings: binding, showTool: false)
+                        .settingsGroup()
+                } else {
+                    HStack {
+                        Text(action).font(.system(size: 13))
+                        Spacer()
+                        Image(systemName: "keyboard")
+                    }
+                    .foregroundStyle(NoonPalette.mute)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 60)
+                    .settingsGroup()
+                    Text(localized("Enable the tool to change its shortcut."))
+                        .font(.system(size: 12))
+                        .foregroundStyle(NoonPalette.mute)
+                        .padding(.top, 9)
+                }
+            }
+        }
+    }
+
+    private var separator: some View {
+        Rectangle().fill(NoonPalette.hairline).frame(height: 0.5).padding(.horizontal, 14)
+    }
+
+    private func enableSwitch(_ entry: ToolRegistration) -> some View {
+        Toggle(entry.title, isOn: Binding(
+            get: { tools.isEnabled(entry.id) },
+            set: { tools.setEnabled($0, for: entry.id) }
+        ))
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .controlSize(.regular)
+        .accessibilityIdentifier("noon.tools.\(entry.id.rawValue)")
+        .accessibilityLabel(entry.title)
+    }
+}
+
+private extension View {
+    func settingsGroup() -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return background(NoonPalette.surface, in: shape)
+            .overlay(shape.strokeBorder(NoonPalette.hairline, lineWidth: 0.6))
+    }
+}

@@ -1,0 +1,339 @@
+import AppKit
+import Carbon.HIToolbox
+import ScreenCaptureKit
+import NoonCore
+@testable import NoonApp
+
+@main
+@MainActor
+final class PanelCheck: NSObject, NSApplicationDelegate {
+    private let appDelegate = AppDelegate()
+    private var failures = 0
+    private var verifyQuit: (() -> Bool)?
+
+    func applicationWillTerminate(_ notification: Notification) {
+        appDelegate.applicationWillTerminate(notification)
+        guard let verifyQuit, verifyQuit(), failures == 0 else { exit(1) }
+        print("PASS quit closed the application and freed all bindings")
+    }
+
+    static func main() {
+        let application = NSApplication.shared
+        let delegate = PanelCheck()
+        application.delegate = delegate
+        application.appearance = NSAppearance(named: .darkAqua)
+        withExtendedLifetime(delegate) { application.run() }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { exit(2) }
+        Task {
+            do {
+                try await checkNavigation()
+                exit(failures == 0 ? 0 : 1)
+            } catch {
+                print("Panel check failed", error)
+                exit(1)
+            }
+        }
+    }
+
+    private func checkNavigation() async throws {
+        let fixture = ToolFixture()
+        fixture.headphones.mode.withLock { $0 = nil }
+        let root = CompositionRoot(defaults: fixture.defaults) {
+            ListeningModesTool(hardware: fixture.headphones, shortcuts: fixture.bindings(), observation: nil)
+        }
+        appDelegate.start(with: root)
+        let controller = root.panelController
+        defer {
+            controller.dismiss(restorePreviousApp: true)
+            root.shutdown()
+            fixture.cleanup()
+        }
+        try await settle()
+        guard let button = root.statusItemController.button, let bar = button.window else {
+            throw CheckFailed.missingStatusItem
+        }
+        func clickMenuBar() {
+            let center = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+            click(bar, x: center.x, fromTop: bar.frame.height - center.y)
+        }
+        clickMenuBar()
+        try await settle()
+        guard let panel = NSApp.windows.compactMap({ $0 as? WorkbenchPanel }).first(where: \.isVisible)
+        else { throw CheckFailed.missingPanel }
+        let top = panel.frame.maxY
+        guard let screen = panel.screen, top > screen.visibleFrame.maxY - 65 else { throw CheckFailed.navigation }
+        guard root.tools.listeningModes?.shortcuts.saved == .defaultToggle, fixture.keys.actions.count == 1 else {
+            throw CheckFailed.recording
+        }
+        try await check(panel, name: "home", top: top)
+        fixture.keys.press(.defaultToggle)
+        try await settle()
+        try await checkFeedback(ListeningError.selectHeadphones.message, name: "first-launch-hud", avoiding: panel.frame)
+        func clickSettings() {
+            click(panel, x: 248, fromTop: panel.frame.height - 21)
+        }
+        clickSettings()
+        try await settle()
+        guard let settings = root.settingsController?.window, settings.isVisible,
+              !controller.isVisible, !root.tools.panelVisible, settings.styleMask.contains(.titled),
+              settings.level == .normal else { throw CheckFailed.navigation }
+        let settingsTop = settings.frame.maxY
+        func clickSetting(_ x: CGFloat, _ y: CGFloat) {
+            click(settings, x: x, fromTop: y)
+        }
+        try await settle()
+        try await check(settings, name: "settings", top: settingsTop)
+        guard root.settingsController?.session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
+        clickSetting(686, 252)
+        try await settle()
+        guard !root.tools.isEnabled(.listeningModes), fixture.keys.actions.isEmpty else { throw CheckFailed.toggle }
+        try await check(settings, name: "disabled", top: settingsTop)
+        settings.performClose(nil)
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
+        try await check(panel, name: "disabled-home", top: top)
+        clickSettings()
+        try await settle()
+        guard settings.isVisible, root.settingsController?.window === settings,
+              !controller.isVisible, root.tools.isEmpty else { throw CheckFailed.navigation }
+        guard root.settingsController?.session.selection == .catalog else { throw CheckFailed.navigation }
+        try await check(settings, name: "catalog", top: settingsTop)
+        clickSetting(654, 160)
+        try await settle()
+        guard root.tools.isEnabled(.listeningModes), fixture.keys.actions.count == 1 else { throw CheckFailed.toggle }
+        settings.performClose(nil)
+        clickMenuBar()
+        try await settle()
+        guard let tool = root.tools.listeningModes, tool.status.issue == .selectHeadphones else {
+            print("Panel visible", controller.isVisible, "application active", NSApp.isActive,
+                  "output", String(describing: root.tools.listeningModes?.status.issue))
+            throw CheckFailed.state
+        }
+        try await check(panel, name: "back", top: top)
+
+        click(panel, x: 280, fromTop: 34)
+        try await settle()
+        guard settings.isVisible, !controller.isVisible else { throw CheckFailed.navigation }
+        guard root.settingsController?.session.selection == .shortcuts else { throw CheckFailed.navigation }
+        try await check(settings, name: "shortcuts", top: settingsTop)
+        clickSetting(698, 158)
+        try await settle()
+        guard tool.shortcuts.saved == nil, fixture.keys.actions.isEmpty else { throw CheckFailed.recording }
+        try await check(settings, name: "cleared", top: settingsTop)
+        clickSetting(263, 203)
+        try await settle()
+        guard tool.shortcuts.saved == .defaultToggle, fixture.keys.actions.count == 1 else { throw CheckFailed.recording }
+        clickSetting(698, 158)
+        try await settle()
+        guard tool.shortcuts.saved == nil, fixture.keys.actions.isEmpty else { throw CheckFailed.recording }
+        clickSetting(679, 158)
+        try await settle()
+        try await check(settings, name: "recording", top: settingsTop)
+        guard tool.shortcuts.recording, let key = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.control, .shift],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: settings.windowNumber, context: nil,
+            characters: "N", charactersIgnoringModifiers: "n", isARepeat: false, keyCode: UInt16(kVK_ANSI_N)
+        ) else { throw CheckFailed.recording }
+        NSApp.postEvent(key, atStart: false)
+        try await settle()
+        guard tool.shortcuts.saved == .defaultToggle, fixture.keys.actions.count == 1 else { throw CheckFailed.recording }
+        try await check(settings, name: "bound-offline", top: settingsTop)
+        clickSetting(638, 158)
+        try await settle()
+        guard tool.shortcuts.recording, fixture.keys.actions.isEmpty else { throw CheckFailed.recording }
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, settings.isVisible, !tool.shortcuts.recording,
+              fixture.keys.actions.count == 1 else { throw CheckFailed.focus }
+        try command(",", key: kVK_ANSI_Comma, in: panel)
+        try await settle()
+        guard !controller.isVisible, settings.isVisible, settings.isKeyWindow,
+              root.settingsController?.window === settings else { throw CheckFailed.settingsKey }
+        clickSetting(638, 158)
+        try await settle()
+        guard tool.shortcuts.recording else { throw CheckFailed.recording }
+        try command("w", key: kVK_ANSI_W, in: settings)
+        try await settle()
+        guard !tool.shortcuts.recording, fixture.keys.actions.count == 1, !settings.isVisible,
+              tool.shortcuts.saved == .defaultToggle else { throw CheckFailed.closeKey }
+        print("PASS focus, Command-comma and Command-W")
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
+
+        fixture.headphones.issue.withLock { $0 = .selectOutput }
+        tool.refresh()
+        try await settle()
+        guard tool.status.issue == .selectOutput else { throw CheckFailed.state }
+        try await check(panel, name: "choose-output", top: top)
+        fixture.headphones.mode.withLock { $0 = .noiseCancellation }
+        fixture.headphones.issue.withLock { $0 = nil }
+        tool.refresh()
+        try await settle()
+        guard tool.status.allows(.toggle) else { throw CheckFailed.state }
+        try await check(panel, name: "ready", top: top)
+        let readyFrame = panel.frame
+        click(panel, x: 262, fromTop: 87)
+        try await Task.sleep(for: .milliseconds(160))
+        guard tool.pending == .transparency, tool.device?.mode == .noiseCancellation,
+              panel.frame == readyFrame else { throw CheckFailed.state }
+        try await check(panel, name: "switching", top: top)
+        try await waitForConfirmation(tool)
+        guard tool.device?.mode == .transparency else { throw CheckFailed.navigation }
+        try await check(panel, name: "transparency", top: top)
+        fixture.keys.press(.defaultToggle)
+        try await waitForConfirmation(tool)
+        guard controller.isVisible else { throw CheckFailed.lostFocus }
+        guard tool.device?.mode == .noiseCancellation else { throw CheckFailed.toggle }
+        try await checkFeedback(ListeningMode.noiseCancellation.title, name: "noise-hud", avoiding: panel.frame)
+
+        click(panel, x: 333, fromTop: 34)
+        try await settle()
+        guard !controller.isVisible else { throw CheckFailed.navigation }
+        fixture.keys.press(.defaultToggle)
+        try await waitForConfirmation(tool)
+        try await checkFeedback(ListeningMode.transparency.title, name: "transparency-hud")
+        clickMenuBar()
+        try await settle()
+        guard tool.device?.mode == .transparency else { throw CheckFailed.state }
+        panel.appearance = NSAppearance(named: .aqua)
+        try await settle()
+        try await check(panel, name: "ready-light", top: top)
+        fixture.headphones.name.withLock { $0 = "Studio Headphones — a very long device name — Find My" }
+        tool.shortcuts.bind(KeyChord(keyCode: UInt32(kVK_Space), modifiers: KeyChord.modifierMask))
+        tool.refresh()
+        try await settle()
+        guard panel.frame == readyFrame else { throw CheckFailed.state }
+        try await check(panel, name: "long-shortcut", top: top)
+        settings.appearance = NSAppearance(named: .aqua)
+        click(panel, x: 280, fromTop: 34)
+        try await settle()
+        guard settings.isVisible, !controller.isVisible else { throw CheckFailed.navigation }
+        try await check(settings, name: "long-recorded", top: settingsTop)
+        tool.shortcuts.bind(.defaultToggle)
+        root.openSettings(.tool(.listeningModes))
+        try await settle()
+        try await check(settings, name: "settings-light", top: settingsTop)
+        settings.performClose(nil)
+        fixture.headphones.mode.withLock { $0 = nil }
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, !tool.status.allows(.toggle) else { throw CheckFailed.state }
+        try await check(panel, name: "disconnected-light", top: top)
+        clickSettings()
+        try await settle()
+        guard settings.isVisible, !controller.isVisible else { throw CheckFailed.reopen }
+        settings.performClose(nil)
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, !settings.isVisible else { throw CheckFailed.reopen }
+        try await check(panel, name: "reopened", top: top)
+
+        click(panel, x: 333, fromTop: 34)
+        try await settle()
+        guard !controller.isVisible else { throw CheckFailed.navigation }
+        fixture.keys.press(.defaultToggle)
+        try await settle()
+        try await checkFeedback(ListeningError.selectHeadphones.message, name: "offline-hud")
+        guard fixture.headphones.writes.withLock({ $0 }) == [.transparency, .noiseCancellation, .transparency]
+        else { throw CheckFailed.shortcutFeedback }
+
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, fixture.keys.actions.count == 1 else { throw CheckFailed.reopen }
+        verifyQuit = {
+            fixture.cleanup()
+            return fixture.keys.actions.isEmpty && root.tools.isEmpty && !controller.isVisible
+        }
+        click(panel, x: 312, fromTop: panel.frame.height - 21)
+        try await Task.sleep(for: .seconds(1))
+        throw CheckFailed.quit
+    }
+
+    private func checkFeedback(_ label: String, name: String, avoiding panel: NSRect? = nil) async throws {
+        guard let hud = NSApp.windows.first(where: {
+            $0.isVisible && $0.level == .statusBar && $0.styleMask.contains(.nonactivatingPanel)
+        }), let screen = hud.screen, !hud.isKeyWindow, hud.accessibilityLabel() == label,
+            panel?.intersects(hud.frame) != true else { throw CheckFailed.shortcutFeedback }
+        let top = screen.visibleFrame.maxY - 28
+        let target = panel.map { abs(hud.frame.maxY - top) < 1 ? top : $0.minY - 10 } ?? top
+        try await check(hud, name: name, top: target)
+    }
+
+    private enum CheckFailed: Error {
+        case missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
+        case shortcutFeedback, lostFocus, timedOut, quit, focus, settingsKey, closeKey
+    }
+
+    private func waitForConfirmation(_ tool: ListeningModesTool) async throws {
+        for _ in 0..<120 {
+            if tool.pending == nil { return try await settle() }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        throw CheckFailed.timedOut
+    }
+
+    private func settle() async throws {
+        try await Task.sleep(for: .milliseconds(240))
+    }
+
+    private func command(_ text: String, key: Int, in window: NSWindow) throws {
+        guard let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(key)
+        ) else { throw CheckFailed.navigation }
+        NSApp.postEvent(event, atStart: false)
+    }
+
+    private func click(_ panel: NSWindow, x: CGFloat, fromTop: CGFloat) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(
+                with: type, location: CGPoint(x: x, y: panel.frame.height - fromTop), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+            ) else { continue }
+            NSApp.postEvent(event, atStart: false)
+        }
+    }
+
+    private func check(_ panel: NSWindow, name: String, top: CGFloat) async throws {
+        let available = try await SCShareableContent.currentProcess
+        guard let window = available.windows.first(where: { $0.windowID == CGWindowID(panel.windowNumber) })
+        else { throw CheckFailed.missingPanel }
+        let filter = SCContentFilter(desktopIndependentWindow: window)
+        let config = SCStreamConfiguration()
+        config.ignoreShadowsSingleWindow = true
+        config.showsCursor = false
+        config.backgroundColor = .clear
+        config.width = Int(panel.frame.width * panel.backingScaleFactor)
+        config.height = Int(panel.frame.height * panel.backingScaleFactor)
+        let capture = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        let bitmap = NSBitmapImageRep(cgImage: capture)
+        if let path = ProcessInfo.processInfo.environment["NOON_PREVIEW_DIR"] {
+            let folder = URL(fileURLWithPath: path, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard let data = bitmap.representation(using: .png, properties: [:]) else { throw CheckFailed.capture }
+            try data.write(to: folder.appendingPathComponent("panel-\(name).png"))
+        }
+        let width = bitmap.pixelsWide
+        let height = bitmap.pixelsHigh
+        func opaque(_ x: Int, _ y: Int) -> Bool {
+            (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5
+        }
+        let topGap = (0..<height).first { opaque(width / 2, $0) } ?? height
+        let bottomGap = (0..<height).first { opaque(width / 2, height - 1 - $0) } ?? height
+        let cornersClear = [1, width - 2].allSatisfy { x in !opaque(x, 1) && !opaque(x, height - 2) }
+        let contentHeight = panel.contentView?.bounds.height ?? 0
+        let expectedHeight = panel.contentRect(forFrameRect: panel.frame).height
+        let fits = contentHeight == expectedHeight && abs(panel.frame.maxY - top) < 1
+        let passed = fits && topGap <= 1 && bottomGap <= 1 && cornersClear
+        print(passed ? "PASS" : "FAIL", name, "window", panel.frame.height, "content", contentHeight,
+              "blank pixels", topGap, bottomGap, "rounded corners", cornersClear)
+        if !passed { failures += 1 }
+    }
+}

@@ -1,0 +1,218 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+@MainActor
+final class WorkbenchPanelController: NSObject, NSWindowDelegate {
+    static let panelWidth: CGFloat = 356
+    private var panelHeight: CGFloat = 112
+    private var pendingHeight: CGFloat?
+
+    private let panel: WorkbenchPanel
+    private let hostingContainer: HostingContainer<WorkbenchView>
+    private let activationHandoff: ActivationHandoff
+    let session: PanelSession
+
+    private var globalMouseMonitor: Any?
+    private var localKeyMonitor: Any?
+    private weak var lastAnchorButton: NSStatusBarButton?
+
+    var onVisibilityChanged: ((Bool) -> Void)?
+
+    var isVisible: Bool {
+        panel.isVisible
+    }
+
+    var visibleFrame: NSRect? { panel.isVisible ? panel.frame : nil }
+
+    init(tools: ToolRuntime, activationHandoff: ActivationHandoff) {
+        self.session = PanelSession(tools: tools)
+        self.activationHandoff = activationHandoff
+        self.panel = WorkbenchPanel(
+            contentRect: NSRect(x: 0, y: 0, width: Self.panelWidth, height: panelHeight)
+        )
+        self.hostingContainer = HostingContainer(rootView: WorkbenchView(session: session))
+        super.init()
+
+        session.onClose = { [weak self] in self?.dismiss(restorePreviousApp: true) }
+        session.onResize = { [weak self] height in self?.requestResize(to: height) }
+        panel.delegate = self
+        panel.contentView = hostingContainer
+    }
+
+    func toggle(anchoredTo button: NSStatusBarButton?) {
+        if isVisible {
+            dismiss(restorePreviousApp: true)
+        } else {
+            show(anchoredTo: button)
+        }
+    }
+
+    func show(anchoredTo button: NSStatusBarButton?) {
+        if let button {
+            lastAnchorButton = button
+        }
+        let wasVisible = panel.isVisible
+        if !wasVisible {
+            activationHandoff.captureFrontmostApplication()
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(anchorMoved(_:)), name: NSWindow.didMoveNotification, object: nil
+            )
+        }
+
+        session.tools.setPanelVisible(true)
+        positionPanel(anchoredTo: button ?? lastAnchorButton)
+        installEventMonitors()
+
+        panel.makeKeyAndOrderFront(nil)
+        if !NSApp.isActive { NSApp.activate() }
+        panel.recalculateKeyViewLoop()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.isVisible else { return }
+            self.positionPanel(anchoredTo: self.lastAnchorButton)
+        }
+        onVisibilityChanged?(true)
+    }
+
+    func dismiss(restorePreviousApp: Bool) {
+        guard panel.isVisible else {
+            if restorePreviousApp {
+                activationHandoff.restorePreviousApplication()
+            }
+            return
+        }
+
+        removeEventMonitors()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: nil)
+        session.tools.setPanelVisible(false)
+
+        panel.orderOut(nil)
+        onVisibilityChanged?(false)
+
+        if restorePreviousApp {
+            activationHandoff.restorePreviousApplication()
+        } else {
+            activationHandoff.clear()
+        }
+    }
+
+    @objc private func anchorMoved(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === lastAnchorButton?.window, panel.isVisible else {
+            return
+        }
+        positionPanel(anchoredTo: lastAnchorButton)
+    }
+
+    private func requestResize(to height: CGFloat) {
+        guard height.isFinite, height > 0 else { return }
+        let scheduled = pendingHeight != nil
+        pendingHeight = height
+        guard !scheduled else { return }
+
+        // Wait for SwiftUI to finish laying out the old frame before resizing the AppKit window.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let height = self.pendingHeight else { return }
+            self.pendingHeight = nil
+            guard self.panelHeight != height else { return }
+            self.panelHeight = height
+            if self.isVisible {
+                self.positionPanel(anchoredTo: self.lastAnchorButton)
+                self.panel.recalculateKeyViewLoop()
+            }
+        }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        guard panel.isVisible else { return }
+        dismiss(restorePreviousApp: false)
+    }
+
+    private func positionPanel(anchoredTo button: NSStatusBarButton?) {
+        let panelSize = NSSize(width: Self.panelWidth, height: panelHeight)
+
+        var anchor: NSRect?
+        var display: NSScreen?
+        if let button, let window = button.window, window.isVisible, !window.frame.isEmpty {
+            let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+            anchor = rect
+            display = NSScreen.screens.first { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }
+        }
+        let screen = display ?? NSScreen.main ?? NSScreen.screens.first
+        let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let bounds = Self.placement(size: panelSize, anchor: display == nil ? nil : anchor, visible: visible)
+        panel.setFrame(bounds, display: true)
+    }
+
+    static func placement(size: NSSize, anchor: NSRect?, visible: NSRect) -> NSRect {
+        // AppKit can expose a transient status item at the origin before menu bar layout.
+        // Only use a converted button frame near the top edge of its own display.
+        guard let anchor, !anchor.isEmpty, anchor.maxY >= visible.maxY - 4,
+              anchor.minY >= visible.maxY - 64 else {
+            return NSRect(x: visible.maxX - size.width - 16, y: visible.maxY - size.height - 12,
+                          width: size.width, height: size.height)
+        }
+        let minX = visible.minX + 8
+        let maxX = max(minX, visible.maxX - size.width - 8)
+        let x = min(max((anchor.midX - size.width * 0.5).rounded(), minX), maxX)
+        let top = min(visible.maxY, anchor.minY) - 6
+        return NSRect(x: x, y: max(visible.minY + 8, top - size.height), width: size.width, height: size.height)
+    }
+
+    private func installEventMonitors() {
+        if globalMouseMonitor == nil {
+            globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.handleGlobalMouseDown()
+                }
+            }
+        }
+
+        if localKeyMonitor == nil {
+            localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self else { return event }
+                return self.handleLocalKeyDown(event)
+            }
+        }
+    }
+
+    private func removeEventMonitors() {
+        if let globalMouseMonitor {
+            NSEvent.removeMonitor(globalMouseMonitor)
+            self.globalMouseMonitor = nil
+        }
+        if let localKeyMonitor {
+            NSEvent.removeMonitor(localKeyMonitor)
+            self.localKeyMonitor = nil
+        }
+    }
+
+    private func handleGlobalMouseDown() {
+        guard panel.isVisible else { return }
+        let mouseLocation = NSEvent.mouseLocation
+        if panel.frame.contains(mouseLocation) {
+            return
+        }
+        if let anchorWindowFrame = lastAnchorButton?.window?.frame,
+           anchorWindowFrame.contains(mouseLocation) {
+            return
+        }
+        dismiss(restorePreviousApp: false)
+    }
+
+    private func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
+        guard panel.isVisible,
+              event.window === panel || (event.window == nil && panel.isKeyWindow) else { return event }
+        let significantModifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+
+        if event.keyCode == 53 && significantModifiers.isEmpty {
+            if let inputClient = panel.firstResponder as? NSTextInputClient,
+               inputClient.hasMarkedText() {
+                return event
+            }
+            dismiss(restorePreviousApp: true)
+            return nil
+        }
+
+        return event
+    }
+}

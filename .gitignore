@@ -1,0 +1,63 @@
+# SwiftPM, Xcode and local build products
+.build/
+.swiftpm/
+build/
+dist/
+DerivedData/
+xcuserdata/
+*.xcodeproj
+*.xcworkspace
+*.xcuserstate
+*.xcresult
+*.xcarchive
+*.app/
+*.dSYM/
+*.dmg
+*.pkg
+*.app.zip
+*.dSYM.zip
+
+# Signing and local configuration
+.env
+.env.*
+!.env.example
+*.local.xcconfig
+*.p12
+*.pfx
+*.pem
+*.cer
+*.crt
+*.p8
+*.key
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
+
+# Local agent instructions, planning notes and third-party design reference
+AGENTS.md
+CLAUDE.md
+.codex/
+.claude/
+.agents/
+/PRODUCT.md
+/ARCHITECTURE.md
+/DESIGN.md
+/LICENSE.design-md
+
+# Keep only production icon sources under assets/brand/noon.
+# Menu bar PNGs are maintained in Sources/NoonApp/Resources/MenuBar.
+/assets/brand/noon/menubar/
+/assets/brand/noon/noon-brand-sheet.png
+/assets/brand/noon/noon-lockup*
+/assets/brand/noon/noon-wordmark.svg
+/assets/brand/noon/noon-white.png
+
+# Local diagnostics and editor files
+.DS_Store
+*.log
+*.crash
+*.ips
+*.swp
+*.swo
+*~
