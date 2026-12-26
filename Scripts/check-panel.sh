@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 if [[ -n "${NOON_PREVIEW_DIR:-}" && "$NOON_PREVIEW_DIR" != /* ]]; then
     export NOON_PREVIEW_DIR="$PWD/$NOON_PREVIEW_DIR"

@@ -1,5 +1,7 @@
 # 开发 Noon
 
+除另有说明外，提交的代码适用与项目相同的 [GPL-3.0-or-later](LICENSE) 许可证。新增源码文件请保留 `SPDX-License-Identifier: GPL-3.0-or-later` 标识，以及适用的版权声明。
+
 ## 工程结构
 
 - [NoonCore](Sources/NoonCore/Audio) 负责读取音频输出、解析设备能力、切换并确认模式。测试可用替身替换硬件。
