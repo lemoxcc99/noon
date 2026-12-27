@@ -3,6 +3,7 @@
 import SwiftUI
 
 struct ShortcutRow: View {
+    @Environment(\.noonLanguage) private var localized
     let session: SettingsSession
     let entry: ToolRegistration
     let bindings: ShortcutBindings
@@ -18,9 +19,9 @@ struct ShortcutRow: View {
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     if showTool {
-                        Text(entry.title).font(.system(size: 13.5, weight: .medium))
+                        Text(localized(entry.titleKey)).font(.system(size: 13.5, weight: .medium))
                     }
-                    Text(entry.shortcutTitle ?? entry.title)
+                    Text(localized(entry.shortcutTitleKey ?? entry.titleKey))
                         .font(.system(size: showTool ? 12 : 13))
                         .foregroundStyle(showTool ? NoonPalette.mute : NoonPalette.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -54,7 +55,7 @@ struct ShortcutRow: View {
                     session.cancelRecording()
                     bindings.bind(initial)
                 } label: {
-                    Text(localized("Restore Default") + "  " + initial.label)
+                    Text(localized("Restore Default") + "  " + initial.label(in: localized))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(NoonPalette.accentBlue)
                         .frame(minHeight: 22)
@@ -90,8 +91,8 @@ struct ShortcutRow: View {
         .onHover { hovering = $0 }
         .help(localized("Change shortcut"))
         .accessibilityIdentifier("noon.record.toggle")
-        .accessibilityLabel(entry.shortcutTitle ?? entry.title)
-        .accessibilityValue(bindings.recording ? localized("Press keys…") : bindings.saved?.label ?? localized("Record"))
+        .accessibilityLabel(localized(entry.shortcutTitleKey ?? entry.titleKey))
+        .accessibilityValue(bindings.recording ? localized("Press keys…") : bindings.saved?.label(in: localized) ?? localized("Record"))
     }
 
     private var hint: String? {

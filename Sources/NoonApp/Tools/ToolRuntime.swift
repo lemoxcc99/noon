@@ -15,11 +15,11 @@ struct ToolID: RawRepresentable, Hashable, Sendable {
 @MainActor
 struct ToolRegistration: Identifiable {
     let id: ToolID
-    let title: String
+    let titleKey: String
     let symbol: String
-    let summary: String
+    let summaryKey: String
     var artwork: ToolArtwork = .symbol
-    var shortcutTitle: String?
+    var shortcutTitleKey: String?
     let make: @MainActor () -> any NoonTool
 }
 
@@ -27,7 +27,7 @@ struct ToolRegistration: Identifiable {
 protocol NoonTool: AnyObject {
     var shortcutBindings: ShortcutBindings? { get }
     var settingsContent: AnyView? { get }
-    func contextMenuItems() -> [NSMenuItem]
+    func contextMenuItems(in language: AppLanguage) -> [NSMenuItem]
     func quickActions(openSettings: @escaping () -> Void) -> AnyView
     func start()
     func setPanelVisible(_ visible: Bool)
@@ -37,7 +37,7 @@ protocol NoonTool: AnyObject {
 extension NoonTool {
     var shortcutBindings: ShortcutBindings? { nil }
     var settingsContent: AnyView? { nil }
-    func contextMenuItems() -> [NSMenuItem] { [] }
+    func contextMenuItems(in language: AppLanguage) -> [NSMenuItem] { [] }
 }
 
 @MainActor

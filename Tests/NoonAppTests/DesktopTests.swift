@@ -129,6 +129,7 @@ struct DesktopTests {
         let fixture = ToolFixture()
         let root = CompositionRoot(defaults: fixture.defaults, listeningModesFactory: fixture.makeTool)
         let tools = root.tools
+        let localized = root.preferences.language
         let status = root.statusItemController
         let controller = root.panelController
         defer {
@@ -162,8 +163,8 @@ struct DesktopTests {
         try await settle()
         #expect(tool.device?.mode == .noiseCancellation)
         let menu = status.makeMenu()
-        let noise = try #require(menu.item(withTitle: ListeningCommand.noiseCancellation.title))
-        let transparency = try #require(menu.item(withTitle: ListeningCommand.transparency.title))
+        let noise = try #require(menu.item(withTitle: localized(ListeningCommand.noiseCancellation.titleKey)))
+        let transparency = try #require(menu.item(withTitle: localized(ListeningCommand.transparency.titleKey)))
         #expect(noise.state == .on)
         #expect(transparency.isEnabled)
         menu.performActionForItem(at: menu.index(of: transparency))
@@ -195,7 +196,7 @@ struct DesktopTests {
         #expect(tool.shortcuts.recording)
         try sendKey(kVK_ANSI_T, flags: [.control, .command], in: settings)
         try await settle()
-        #expect(tool.shortcuts.saved?.label == "⌃⌘T")
+        #expect(tool.shortcuts.saved?.label(in: .english) == "⌃⌘T")
         try snapshot(settings, name: "bound")
         tool.shortcuts.beginRecording()
         try sendKey(kVK_Escape, flags: [], in: settings)
@@ -220,7 +221,7 @@ struct DesktopTests {
         #expect(!settings.isVisible)
         #expect(!tool.shortcuts.recording)
         #expect(fixture.keys.actions.count == 1)
-        #expect(tool.shortcuts.saved?.label == "⌃⌘T")
+        #expect(tool.shortcuts.saved?.label(in: .english) == "⌃⌘T")
 
         root.openSettings()
         try await settle()
@@ -230,7 +231,7 @@ struct DesktopTests {
         try await settle()
         #expect(tools.isEmpty)
         #expect(fixture.keys.actions.isEmpty)
-        #expect(status.makeMenu().item(withTitle: ListeningCommand.noiseCancellation.title) == nil)
+        #expect(status.makeMenu().item(withTitle: localized(ListeningCommand.noiseCancellation.titleKey)) == nil)
         try snapshot(settings, name: "disabled")
         root.openPanel()
         try await settle()
@@ -243,7 +244,7 @@ struct DesktopTests {
         try snapshot(settings, name: "catalog")
         try click(in: settings, x: 654, fromTop: 160)
         try await settle()
-        #expect(tools.listeningModes?.shortcuts.saved?.label == "⌃⌘T")
+        #expect(tools.listeningModes?.shortcuts.saved?.label(in: .english) == "⌃⌘T")
         #expect(fixture.keys.actions.count == 1)
         root.closeFrontWindow()
         root.openPanel()
@@ -254,20 +255,70 @@ struct DesktopTests {
         try await settle()
         try snapshot(panel, name: "disconnected")
         let disconnected = status.makeMenu()
-        #expect(disconnected.item(withTitle: ListeningError.selectHeadphones.message)?.isEnabled == false)
-        #expect(disconnected.item(withTitle: ListeningCommand.noiseCancellation.title) == nil)
-        #expect(disconnected.item(withTitle: ListeningCommand.transparency.title) == nil)
+        #expect(disconnected.item(withTitle: localized(ListeningError.selectHeadphones.messageKey))?.isEnabled == false)
+        #expect(disconnected.item(withTitle: localized(ListeningCommand.noiseCancellation.titleKey)) == nil)
+        #expect(disconnected.item(withTitle: localized(ListeningCommand.transparency.titleKey)) == nil)
         let expected = [localized("Close Noon"), localized("Settings") + "…", localized("Quit Noon")]
         let actions = disconnected.items.filter { $0.action != nil && $0.isEnabled }.map(\.title)
         #expect(actions == expected)
         fixture.headphones.issue.withLock { $0 = .selectOutput }
         let awaitingSelection = status.makeMenu()
-        #expect(awaitingSelection.item(withTitle: ListeningError.selectOutput.message)?.isEnabled == false)
-        #expect(awaitingSelection.item(withTitle: ListeningCommand.transparency.title) == nil)
+        #expect(awaitingSelection.item(withTitle: localized(ListeningError.selectOutput.messageKey))?.isEnabled == false)
+        #expect(awaitingSelection.item(withTitle: localized(ListeningCommand.transparency.titleKey)) == nil)
         try sendKey(kVK_Escape, flags: [], in: panel)
         try await settle()
         let closed = !controller.isVisible && !tools.panelVisible
         #expect(closed)
+    }
+
+    @Test("General remains usable with every tool disabled and keeps the same settings window")
+    func generalSettings() async throws {
+        _ = NSApplication.shared
+        let fixture = ToolFixture()
+        let root = CompositionRoot(defaults: fixture.defaults, listeningModesFactory: fixture.makeTool)
+        defer {
+            root.shutdown()
+            fixture.cleanup()
+        }
+        root.tools.setEnabled(false, for: .listeningModes)
+        root.preferences.languageOverride = .english
+        let menu = root.statusItemController.makeMenu()
+        let item = try #require(menu.item(withTitle: "Settings…"))
+        menu.performActionForItem(at: menu.index(of: item))
+        try await settle()
+        let controller = try #require(root.settingsController)
+        let window = try #require(controller.window)
+        #expect(controller.session.selection == .general)
+        window.setContentSize(window.contentMinSize)
+        try await settle()
+        try snapshot(window, name: "general-minimum-en")
+
+        try click(in: window, x: 330, fromTop: 194)
+        try await settle()
+        #expect(root.preferences.language == .simplifiedChinese)
+        #expect(window.title == "Noon 设置")
+        #expect(controller.session.selection == .general)
+        #expect(root.tools.isEmpty && fixture.keys.actions.isEmpty)
+        try snapshot(window, name: "general-minimum-zh")
+        root.closeFrontWindow()
+        root.openPanel()
+        try await settle()
+        let visible = NSApp.windows.compactMap { $0 as? WorkbenchPanel }.first(where: \.isVisible)
+        let panel = try #require(visible)
+        try snapshot(panel, name: "localized-empty")
+        root.openSettings()
+        #expect(root.settingsController?.window === window)
+        #expect(window.contentView?.bounds.size == window.contentMinSize)
+        root.tools.setEnabled(true, for: .listeningModes)
+        let tool = try #require(root.tools.listeningModes)
+        let firstToken = try #require(fixture.keys.actions.keys.first)
+        let chinese = root.statusItemController.makeMenu()
+        #expect(chinese.item(withTitle: "降噪") != nil)
+        root.preferences.languageOverride = .english
+        #expect(root.statusItemController.makeMenu().item(withTitle: "Noise Cancellation") != nil)
+        #expect(fixture.keys.actions.keys.first == firstToken)
+        #expect(root.tools.listeningModes === tool)
+        #expect(fixture.headphones.writes.withLock { $0.isEmpty })
     }
 
     @Test("A long catalog scrolls independently, keeps navigation reachable and reuses the same settings window")
@@ -277,8 +328,8 @@ struct DesktopTests {
         let extras = (1...20).map { number in
             let id = ToolID(rawValue: "test-\(number)")
             return ToolRegistration(
-                id: id, title: "Test \(number)", symbol: "\(number).circle", summary: "Fixture \(number)",
-                shortcutTitle: number.isMultiple(of: 2) ? "Test action \(number)" : nil,
+                id: id, titleKey: "Test \(number)", symbol: "\(number).circle", summaryKey: "Fixture \(number)",
+                shortcutTitleKey: number.isMultiple(of: 2) ? "Test action \(number)" : nil,
                 make: {
                     let binding = number.isMultiple(of: 2)
                         ? ShortcutBindings(defaults: fixture.defaults, registry: fixture.keys, toolID: id) : nil
@@ -287,8 +338,9 @@ struct DesktopTests {
             )
         }
         let tools = ToolRuntime(defaults: fixture.defaults, catalog: [.listeningModes(fixture.makeTool)] + extras)
-        let controller = WorkbenchPanelController(tools: tools, activationHandoff: ActivationHandoff())
-        let settings = SettingsWindowController(tools: tools)
+        let preferences = AppPreferences(defaults: fixture.defaults)
+        let controller = WorkbenchPanelController(tools: tools, preferences: preferences, activationHandoff: ActivationHandoff())
+        let settings = SettingsWindowController(tools: tools, preferences: preferences)
         defer {
             controller.dismiss(restorePreviousApp: false)
             settings.close()
@@ -349,7 +401,7 @@ struct DesktopTests {
         let binding = try #require(tools.tool(last.id)?.shortcutBindings)
         settings.session.record(binding)
         #expect(binding.recording)
-        try click(in: window, x: 87, fromTop: 149)
+        try click(in: window, x: 87, fromTop: 186)
         try await settle()
         #expect(settings.session.selection == .shortcuts)
         #expect(!binding.recording)
@@ -358,7 +410,7 @@ struct DesktopTests {
         try click(in: window, x: 87, fromTop: window.frame.height - 20)
         try await settle()
         #expect(settings.session.selection == .tool(last.id))
-        try click(in: window, x: 87, fromTop: 112)
+        try click(in: window, x: 87, fromTop: 149)
         try await settle()
         #expect(settings.session.selection == .catalog)
         #expect(settings.window === window)
@@ -371,6 +423,7 @@ struct DesktopTests {
         _ = NSApplication.shared
         let fixture = ToolFixture()
         let root = CompositionRoot(defaults: fixture.defaults)
+        let localized = root.preferences.language
         defer {
             root.panelController.dismiss(restorePreviousApp: true)
             root.shutdown()
@@ -389,8 +442,8 @@ struct DesktopTests {
         case let .failure(reason):
             print("NOON: system audio unavailable", reason)
             let menu = root.statusItemController.makeMenu()
-            #expect(menu.item(withTitle: ListeningCommand.transparency.title) == nil)
-            #expect(menu.item(withTitle: reason.message)?.isEnabled == false)
+            #expect(menu.item(withTitle: localized(ListeningCommand.transparency.titleKey)) == nil)
+            #expect(menu.item(withTitle: localized(reason.messageKey))?.isEnabled == false)
             try snapshot(panel, name: "system")
         case let .success(device):
             print("NOON: system mode", device.mode, "writable", device.isWritable)
@@ -456,8 +509,9 @@ struct DesktopTests {
         let registry = TrackedHotKeys()
         let bindings = ShortcutBindings(defaults: fixture.defaults, registry: registry)
         let tool = ListeningModesTool(hardware: fixture.headphones, shortcuts: bindings, observation: nil)
+        let localized = AppLanguage.matching(Locale.preferredLanguages)
         let hud = ListeningHUD()
-        tool.onResult = { _, result in hud.show(result) }
+        tool.onResult = { _, result in hud.show(result, language: localized) }
         tool.start()
         defer {
             hud.hide()
@@ -470,7 +524,7 @@ struct DesktopTests {
             print("NOON: default shortcut is in use, testing conflict recovery")
             bindings.bind(KeyChord(keyCode: UInt32(kVK_ANSI_J), modifiers: UInt32(controlKey | optionKey | shiftKey | cmdKey)))
         } else {
-            print("NOON: Carbon registered the default shortcut", KeyChord.defaultToggle.label)
+            print("NOON: Carbon registered the default shortcut", KeyChord.defaultToggle.label(in: .english))
         }
         let first = try #require(registry.token)
         let keyWindow = NSApp.keyWindow
@@ -489,7 +543,7 @@ struct DesktopTests {
         let unchanged = keyWindow === NSApp.keyWindow
         #expect(unchanged)
         #expect(!panel.isKeyWindow)
-        #expect(panel.accessibilityLabel() == ListeningMode.transparency.title)
+        #expect(panel.accessibilityLabel() == localized(ListeningMode.transparency.titleKey))
         try await Task.sleep(for: .milliseconds(1800))
         #expect(!panel.isVisible)
         fixture.headphones.mode.withLock { $0 = nil }
@@ -499,7 +553,7 @@ struct DesktopTests {
         let guidance = try #require(NSApp.windows.first {
             $0.isVisible && $0.styleMask.contains(.nonactivatingPanel) && $0.ignoresMouseEvents && $0.level == .statusBar
         })
-        #expect(guidance.accessibilityLabel() == ListeningError.selectHeadphones.message)
+        #expect(guidance.accessibilityLabel() == localized(ListeningError.selectHeadphones.messageKey))
         #expect(!guidance.isKeyWindow)
         #expect(fixture.headphones.writes.withLock { $0 } == [.transparency])
         tool.stop()

@@ -36,17 +36,17 @@ struct KeyChord: Equatable, Codable, Sendable {
         return true
     }
 
-    var keyLabels: [String] {
+    func keyLabels(in localized: AppLanguage) -> [String] {
         var labels = [String]()
         if modifiers & UInt32(controlKey) != 0 { labels.append("⌃") }
         if modifiers & UInt32(optionKey) != 0 { labels.append("⌥") }
         if modifiers & UInt32(shiftKey) != 0 { labels.append("⇧") }
         if modifiers & UInt32(cmdKey) != 0 { labels.append("⌘") }
-        labels.append(Self.keys[Int(keyCode)] ?? "?")
+        labels.append(keyCode == kVK_Space ? localized("Space") : Self.keys[Int(keyCode)] ?? "?")
         return labels
     }
 
-    var label: String { keyLabels.joined() }
+    func label(in language: AppLanguage) -> String { keyLabels(in: language).joined() }
 
     private static let appShortcuts: Set<Int> = [
         kVK_ANSI_Q, kVK_ANSI_W, kVK_ANSI_O, kVK_ANSI_S, kVK_ANSI_C, kVK_ANSI_V,

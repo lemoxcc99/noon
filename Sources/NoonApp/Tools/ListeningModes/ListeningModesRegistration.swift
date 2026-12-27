@@ -10,9 +10,9 @@ extension ToolID {
 extension ToolRegistration {
     static func listeningModes(_ make: @escaping @MainActor () -> ListeningModesTool) -> Self {
         ToolRegistration(
-            id: .listeningModes, title: localized("Listening Modes"), symbol: "headphones",
-            summary: localized("Toggle noise cancellation and transparency in one step."),
-            artwork: .soundWave, shortcutTitle: localized("Switch between modes"), make: make
+            id: .listeningModes, titleKey: "Listening Modes", symbol: "headphones",
+            summaryKey: "Toggle noise cancellation and transparency in one step.",
+            artwork: .soundWave, shortcutTitleKey: ListeningCommand.toggle.titleKey, make: make
         )
     }
 }
@@ -28,16 +28,16 @@ extension ShortcutBindings {
 }
 
 extension ListeningModesTool {
-    func contextMenuItems() -> [NSMenuItem] {
+    func contextMenuItems(in localized: AppLanguage) -> [NSMenuItem] {
         let status = menuStatus()
-        var items = [NSMenuItem.sectionHeader(title: status.device?.displayName ?? localized("Listening Modes"))]
+        var items = [NSMenuItem.sectionHeader(title: status.device?.displayName(in: localized) ?? localized("Listening Modes"))]
         if let issue = status.issue {
-            let note = NSMenuItem(title: issue.message, action: nil, keyEquivalent: "")
+            let note = NSMenuItem(title: localized(issue.messageKey), action: nil, keyEquivalent: "")
             note.isEnabled = false
             items.append(note)
         } else if let device = status.device {
             for command in [ListeningCommand.noiseCancellation, .transparency] {
-                let item = ToolMenuItem(command.title) { [weak self] in
+                let item = ToolMenuItem(localized(command.titleKey)) { [weak self] in
                     self?.perform(command, expecting: device.id)
                 }
                 item.isEnabled = pending == nil && status.allows(command)

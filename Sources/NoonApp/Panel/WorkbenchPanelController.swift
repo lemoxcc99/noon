@@ -27,13 +27,13 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
 
     var visibleFrame: NSRect? { panel.isVisible ? panel.frame : nil }
 
-    init(tools: ToolRuntime, activationHandoff: ActivationHandoff) {
+    init(tools: ToolRuntime, preferences: AppPreferences, activationHandoff: ActivationHandoff) {
         self.session = PanelSession(tools: tools)
         self.activationHandoff = activationHandoff
         self.panel = WorkbenchPanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.panelWidth, height: panelHeight)
         )
-        self.hostingContainer = HostingContainer(rootView: WorkbenchView(session: session))
+        self.hostingContainer = HostingContainer(rootView: WorkbenchView(session: session), preferences: preferences)
         super.init()
 
         session.onClose = { [weak self] in self?.dismiss(restorePreviousApp: true) }

@@ -18,7 +18,7 @@ struct ToolTests {
         let bindings = fixture.bindings()
         var presses = 0
         bindings.start { presses += 1 }
-        #expect(bindings.saved?.label == "⌃⇧N")
+        #expect(bindings.saved?.label(in: .english) == "⌃⇧N")
         #expect(fixture.keys.actions.count == 1)
         fixture.keys.press(first)
         #expect(presses == 1)
@@ -148,11 +148,11 @@ struct ToolTests {
                 keyCode: UInt16(code)
             ))
         }
-        #expect(first.label == "⌃⇧N")
-        #expect(first.keyLabels == ["⌃", "⇧", "N"])
+        #expect(first.label(in: .english) == "⌃⇧N")
+        #expect(first.keyLabels(in: .english) == ["⌃", "⇧", "N"])
         let space = KeyChord(keyCode: UInt32(kVK_Space), modifiers: KeyChord.modifierMask)
-        #expect(space.keyLabels == ["⌃", "⌥", "⇧", "⌘", "Space"])
-        #expect(second.label == "⌃⌘T")
+        #expect(space.keyLabels(in: .english) == ["⌃", "⌥", "⇧", "⌘", "Space"])
+        #expect(second.label(in: .english) == "⌃⌘T")
         #expect(!KeyChord(keyCode: 987, modifiers: UInt32(cmdKey)).isValid)
         bindings.beginRecording()
         let invalid = try event(kVK_ANSI_N, [.shift])
@@ -319,7 +319,7 @@ struct ToolTests {
         tools.setPanelVisible(true)
         try await waitUntil { tool.status.issue == .selectHeadphones }
         #expect(!ListeningCommand.allCases.contains(where: tool.status.allows))
-        let offlineHint = tool.status.detail
+        let offlineHint = tool.status.detailKey
         #expect(tool.shortcuts.saved == first)
         fixture.keys.press(first)
         try await waitUntil { results.count == 1 }
@@ -329,7 +329,7 @@ struct ToolTests {
         tool.refresh()
         try await waitUntil { tool.status.issue == .selectOutput }
         #expect(!ListeningCommand.allCases.contains(where: tool.status.allows))
-        #expect(tool.status.detail != offlineHint)
+        #expect(tool.status.detailKey != offlineHint)
         fixture.keys.press(first)
         try await waitUntil { results.count == 2 }
         #expect(results.last == .failure(.selectOutput))
@@ -340,7 +340,7 @@ struct ToolTests {
         tool.refresh()
         try await waitUntil { tool.status.allows(.toggle) }
         #expect(tool.failure == nil)
-        #expect(tool.status.detail != offlineHint)
+        #expect(tool.status.detailKey != offlineHint)
         fixture.keys.press(first)
         try await waitUntil { results.count == 3 }
         #expect(tool.device?.mode == .transparency)
@@ -351,7 +351,7 @@ struct ToolTests {
         try await waitUntil { results.count == 4 }
         #expect(results.last == .failure(.selectHeadphones))
         #expect(tool.status.device == nil)
-        #expect(tool.status.detail == offlineHint)
+        #expect(tool.status.detailKey == offlineHint)
         #expect(!tool.status.allows(.toggle))
         #expect(tool.shortcuts.saved == first)
         #expect(fixture.headphones.writes.withLock { $0 } == [.transparency])
@@ -369,7 +369,7 @@ struct ToolTests {
         #expect(ListeningStatus(nil).isChecking)
         for status in [ListeningStatus(nil), .init(.failure(.unsupported)), .init(.failure(.unreadable)), readOnly] {
             #expect(!ListeningCommand.allCases.contains(where: status.allows))
-            #expect(!status.detail.isEmpty)
+            #expect(!status.detailKey.isEmpty)
         }
     }
 
@@ -401,7 +401,7 @@ struct ToolTests {
         let tools = fixture.makeRuntime()
         defer { tools.shutdown() }
         #expect(tools.isEmpty)
-        #expect(tools.catalog.first?.title == localized("Listening Modes"))
+        #expect(tools.catalog.first?.titleKey == "Listening Modes")
         #expect(tools.catalog.first?.symbol == "headphones")
         tools.setEnabled(true, for: .listeningModes)
         let listening = try #require(tools.listeningModes)
@@ -428,12 +428,12 @@ struct ToolTests {
         let headphones = TestHeadphones()
         headphones.name.withLock { $0 = "Studio Headphones - Find My" }
         let named = try headphones.read()
-        #expect(named.panelName == "Studio Headphones")
-        #expect(named.displayName == "Studio Headphones - Find My")
+        #expect(named.panelName(in: .english) == "Studio Headphones")
+        #expect(named.displayName(in: .english) == "Studio Headphones - Find My")
         headphones.name.withLock { $0 = "  " }
         let unnamed = try headphones.read()
-        #expect(unnamed.panelName == localized("Headphones"))
-        #expect(unnamed.displayName == localized("Headphones"))
+        #expect(unnamed.panelName(in: .english) == "Headphones")
+        #expect(unnamed.displayName(in: .english) == "Headphones")
     }
 
     @Test("A stale menu bar anchor cannot pull the panel down to the desktop origin")

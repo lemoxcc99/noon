@@ -83,6 +83,7 @@ private struct NoonMark: Shape {
 typealias HoverState = State<Bool>
 
 struct Keycaps: View {
+    @Environment(\.noonLanguage) private var localized
     let chord: KeyChord
     var large = false
     var highlighted = false
@@ -90,7 +91,7 @@ struct Keycaps: View {
     var body: some View {
         let size: CGFloat = large ? 24 : 18
         HStack(spacing: large ? 4 : 3) {
-            ForEach(chord.keyLabels, id: \.self) { key in
+            ForEach(chord.keyLabels(in: localized), id: \.self) { key in
                 Text(verbatim: key)
                     .offset(y: key == "⌃" ? 1.5 : 0)
                     .padding(.horizontal, key.count == 1 ? 0 : 5)
@@ -106,7 +107,7 @@ struct Keycaps: View {
         .foregroundStyle(highlighted ? NoonPalette.ink : NoonPalette.body)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(chord.label)
+        .accessibilityLabel(chord.label(in: localized))
     }
 }
 

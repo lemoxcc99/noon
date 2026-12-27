@@ -6,6 +6,7 @@ import Foundation
 @MainActor
 final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
+    private let preferences: AppPreferences
 
     var isPanelVisible: Bool = false {
         didSet {
@@ -22,7 +23,8 @@ final class StatusItemController: NSObject {
         statusItem.button
     }
 
-    override init() {
+    init(preferences: AppPreferences) {
+        self.preferences = preferences
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         super.init()
 
@@ -58,6 +60,7 @@ final class StatusItemController: NSObject {
     }
 
     func makeMenu() -> NSMenu {
+        let localized = preferences.language
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.addItem(ToolMenuItem(isPanelVisible ? localized("Close Noon") : localized("Open Noon")) { [weak self] in
@@ -66,7 +69,7 @@ final class StatusItemController: NSObject {
 
         if let tools {
             for entry in tools.enabled {
-                guard let items = tools.tool(entry.id)?.contextMenuItems(), !items.isEmpty else { continue }
+                guard let items = tools.tool(entry.id)?.contextMenuItems(in: localized), !items.isEmpty else { continue }
                 menu.addItem(.separator())
                 for item in items { menu.addItem(item) }
             }

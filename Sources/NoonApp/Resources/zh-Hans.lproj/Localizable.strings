@@ -9,6 +9,7 @@
 "Adaptive" = "自适应";
 "Switch between modes" = "切换降噪与通透";
 "Shortcut" = "快捷键";
+"Space" = "空格";
 "Use ⌃ or ⌘ and a non-reserved key." = "请包含 ⌃ 或 ⌘，并避开常用快捷键。";
 "This output doesn’t support mode switching." = "当前输出不支持切换聆听模式";
 "macOS only allows reading this mode" = "当前模式只读，请在系统中切换";
@@ -27,6 +28,10 @@
 "Enable tools in Settings." = "请在设置中启用工具";
 "Show in the menu bar." = "在菜单栏显示。";
 "All enabled tools" = "已启用的工具";
+"General" = "通用";
+"App Language" = "界面语言";
+"Follow System" = "跟随系统";
+"Changes apply immediately to Noon only." = "更改立即生效，仅适用于 Noon。";
 "Manage Tools" = "工具管理";
 "Shortcuts" = "快捷键";
 "Tools" = "工具";

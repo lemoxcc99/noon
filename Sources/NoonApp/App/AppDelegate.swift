@@ -17,7 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func start(with root: CompositionRoot) {
         compositionRoot = root
-        installMainMenu()
+        installMainMenu(in: root.preferences.language)
+        root.onLanguageChange = { [weak self] in self?.installMainMenu(in: $0) }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(systemLocaleChanged(_:)),
+            name: NSLocale.currentLocaleDidChangeNotification, object: nil
+        )
 
         if ProcessInfo.processInfo.arguments.contains("--open-settings") {
             root.openSettings()
@@ -34,7 +39,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        compositionRoot?.preferences.refreshSystemLanguage()
+    }
+
+    @objc private nonisolated func systemLocaleChanged(_ notification: Notification) {
+        Task { @MainActor [weak self] in self?.compositionRoot?.preferences.refreshSystemLanguage() }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        NotificationCenter.default.removeObserver(self, name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         compositionRoot?.shutdown()
     }
 
@@ -43,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func installMainMenu() {
+    private func installMainMenu(in localized: AppLanguage) {
         let mainMenu = NSMenu()
 
         let appMenuItem = NSMenuItem()

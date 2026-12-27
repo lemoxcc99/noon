@@ -73,7 +73,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await check(panel, name: "home", top: top)
         fixture.keys.press(.defaultToggle)
         try await settle()
-        try await checkFeedback(ListeningError.selectHeadphones.message, name: "first-launch-hud", avoiding: panel.frame)
+        try await checkFeedback(root.preferences.language(ListeningError.selectHeadphones.messageKey), name: "first-launch-hud", avoiding: panel.frame)
         func clickSettings() {
             click(panel, x: 248, fromTop: panel.frame.height - 21)
         }
@@ -89,6 +89,52 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         try await check(settings, name: "settings", top: settingsTop)
         guard root.settingsController?.session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
+        guard let session = root.settingsController?.session else { throw CheckFailed.navigation }
+        let preferences = root.preferences
+        let systemLanguage = preferences.systemLanguage
+        let originalFrame = settings.frame
+        let registration = fixture.keys.actions.keys.first
+        clickSetting(85, 112)
+        try await settle()
+        guard session.selection == .general, preferences.languageOverride == nil else { throw CheckFailed.language }
+        try await check(settings, name: "general", top: settingsTop)
+        clickSetting(405, 241)
+        try await settle()
+        guard preferences.languageOverride == .english, settings.title == "Noon Settings",
+              NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "Settings…") != nil,
+              root.statusItemController.makeMenu().item(withTitle: "Listening Modes") != nil else {
+            throw CheckFailed.language
+        }
+        try await check(settings, name: "general-en", top: settingsTop)
+        settings.appearance = NSAppearance(named: .aqua)
+        try await settle()
+        try await check(settings, name: "general-en-light", top: settingsTop)
+        clickSetting(405, 194)
+        try await settle()
+        guard preferences.languageOverride == .simplifiedChinese, settings.title == "Noon 设置",
+              NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "设置…") != nil,
+              root.statusItemController.makeMenu().item(withTitle: "聆听模式") != nil,
+              AppPreferences(defaults: fixture.defaults).language == .simplifiedChinese else {
+            throw CheckFailed.language
+        }
+        try await check(settings, name: "general-zh-light", top: settingsTop)
+        settings.appearance = nil
+        try await settle()
+        try await check(settings, name: "general-zh", top: settingsTop)
+        fixture.keys.press(.defaultToggle)
+        try await settle()
+        try await checkFeedback("请先连接支持降噪的耳机", name: "language-hud")
+        clickSetting(405, 148)
+        try await settle()
+        guard preferences.languageOverride == nil, preferences.language == systemLanguage,
+              AppPreferences(defaults: fixture.defaults).languageOverride == nil,
+              settings.frame == originalFrame, root.settingsController?.window === settings,
+              fixture.keys.actions.keys.first == registration, fixture.keys.actions.count == 1,
+              fixture.headphones.writes.withLock({ $0.isEmpty }) else { throw CheckFailed.language }
+        print("PASS live language selection, persistence, menu titles and shortcut feedback")
+        clickSetting(85, 264)
+        try await settle()
+        guard session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
         clickSetting(686, 252)
         try await settle()
         guard !root.tools.isEnabled(.listeningModes), fixture.keys.actions.isEmpty else { throw CheckFailed.toggle }
@@ -191,14 +237,14 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await waitForConfirmation(tool)
         guard controller.isVisible else { throw CheckFailed.lostFocus }
         guard tool.device?.mode == .noiseCancellation else { throw CheckFailed.toggle }
-        try await checkFeedback(ListeningMode.noiseCancellation.title, name: "noise-hud", avoiding: panel.frame)
+        try await checkFeedback(root.preferences.language(ListeningMode.noiseCancellation.titleKey), name: "noise-hud", avoiding: panel.frame)
 
         click(panel, x: 333, fromTop: 34)
         try await settle()
         guard !controller.isVisible else { throw CheckFailed.navigation }
         fixture.keys.press(.defaultToggle)
         try await waitForConfirmation(tool)
-        try await checkFeedback(ListeningMode.transparency.title, name: "transparency-hud")
+        try await checkFeedback(root.preferences.language(ListeningMode.transparency.titleKey), name: "transparency-hud")
         clickMenuBar()
         try await settle()
         guard tool.device?.mode == .transparency else { throw CheckFailed.state }
@@ -240,7 +286,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard !controller.isVisible else { throw CheckFailed.navigation }
         fixture.keys.press(.defaultToggle)
         try await settle()
-        try await checkFeedback(ListeningError.selectHeadphones.message, name: "offline-hud")
+        try await checkFeedback(root.preferences.language(ListeningError.selectHeadphones.messageKey), name: "offline-hud")
         guard fixture.headphones.writes.withLock({ $0 }) == [.transparency, .noiseCancellation, .transparency]
         else { throw CheckFailed.shortcutFeedback }
 
@@ -267,7 +313,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     }
 
     private enum CheckFailed: Error {
-        case missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
+        case language, missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
         case shortcutFeedback, lostFocus, timedOut, quit, focus, settingsKey, closeKey
     }
 

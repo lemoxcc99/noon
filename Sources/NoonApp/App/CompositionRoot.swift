@@ -5,6 +5,8 @@ import NoonCore
 
 @MainActor
 final class CompositionRoot {
+    let preferences: AppPreferences
+    var onLanguageChange: ((AppLanguage) -> Void)?
     private let defaults: UserDefaults
     private let listeningModesFactory: @MainActor () -> ListeningModesTool
     private let hud = ListeningHUD()
@@ -13,15 +15,22 @@ final class CompositionRoot {
         .listeningModes { [unowned self] in self.makeListeningModesTool() }
     ])
     private(set) lazy var panelController = WorkbenchPanelController(
-        tools: tools, activationHandoff: ActivationHandoff()
+        tools: tools, preferences: preferences, activationHandoff: ActivationHandoff()
     )
-    let statusItemController = StatusItemController()
+    let statusItemController: StatusItemController
     private(set) var settingsController: SettingsWindowController?
 
     init(defaults: UserDefaults = .standard, listeningModesFactory: (@MainActor () -> ListeningModesTool)? = nil) {
         self.defaults = defaults
+        preferences = AppPreferences(defaults: defaults)
+        statusItemController = StatusItemController(preferences: preferences)
         self.listeningModesFactory = listeningModesFactory ?? {
             ListeningModesTool(shortcuts: ShortcutBindings(defaults: defaults, registry: GlobalHotKeys.shared))
+        }
+        preferences.onLanguageChange = { [weak self] language in
+            self?.settingsController?.window?.title = language("Noon Settings")
+            self?.hud.hide()
+            self?.onLanguageChange?(language)
         }
         statusItemController.tools = tools
         statusItemController.onTogglePanel = { [weak self] button in
@@ -47,7 +56,7 @@ final class CompositionRoot {
         panelController.dismiss(restorePreviousApp: false)
         hud.hide()
         if settingsController == nil {
-            settingsController = SettingsWindowController(tools: tools)
+            settingsController = SettingsWindowController(tools: tools, preferences: preferences)
         }
         settingsController?.show(destination)
     }
@@ -72,7 +81,7 @@ final class CompositionRoot {
         tool.onResult = { [weak self] command, result in
             guard let self else { return }
             if command == .toggle || !self.panelController.isVisible || self.tools.current?.id != .listeningModes {
-                self.hud.show(result, avoiding: self.panelController.visibleFrame)
+                self.hud.show(result, language: self.preferences.language, avoiding: self.panelController.visibleFrame)
             }
         }
         return tool

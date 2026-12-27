@@ -8,6 +8,7 @@ enum ToolArtwork {
 }
 
 struct ToolBanner: View {
+    @Environment(\.noonLanguage) private var localized
     let entry: ToolRegistration
     @Environment(\.colorScheme) private var scheme
 
@@ -16,11 +17,11 @@ struct ToolBanner: View {
         GeometryReader { proxy in
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(entry.title)
+                    Text(localized(entry.titleKey))
                         .font(.system(size: 26, weight: .semibold))
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
-                    Text(entry.summary)
+                    Text(localized(entry.summaryKey))
                         .font(.system(size: 13))
                         .foregroundStyle(NoonPalette.body)
                         .fixedSize(horizontal: false, vertical: true)

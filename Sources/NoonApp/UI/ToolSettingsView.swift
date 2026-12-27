@@ -3,6 +3,7 @@
 import SwiftUI
 
 struct ToolSettingsView: View {
+    @Environment(\.noonLanguage) private var localized
     let session: SettingsSession
     private var tools: ToolRuntime { session.tools }
 
@@ -14,6 +15,8 @@ struct ToolSettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         switch session.selection {
+                        case .general:
+                            GeneralSettingsView(preferences: session.preferences)
                         case .catalog:
                             catalog
                         case .shortcuts:
@@ -54,6 +57,7 @@ struct ToolSettingsView: View {
             .padding(.bottom, 23)
 
             VStack(alignment: .leading, spacing: 3) {
+                item(localized("General"), "gearshape", .general)
                 item(localized("Manage Tools"), "square.grid.2x2", .catalog)
                 item(localized("Shortcuts"), "keyboard", .shortcuts)
             }
@@ -69,7 +73,7 @@ struct ToolSettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(tools.catalog) { entry in
-                            item(entry.title, entry.symbol, .tool(entry.id))
+                            item(localized(entry.titleKey), entry.symbol, .tool(entry.id))
                         }
                     }
                     .padding(.horizontal, 10)
@@ -127,8 +131,8 @@ struct ToolSettingsView: View {
                                     .font(.system(size: 22, weight: .medium))
                                     .frame(width: 35)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(entry.title).font(.system(size: 14, weight: .semibold))
-                                    Text(entry.summary).font(.system(size: 12)).foregroundStyle(NoonPalette.mute)
+                                    Text(localized(entry.titleKey)).font(.system(size: 14, weight: .semibold))
+                                    Text(localized(entry.summaryKey)).font(.system(size: 12)).foregroundStyle(NoonPalette.mute)
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -143,7 +147,7 @@ struct ToolSettingsView: View {
                                 .frame(width: 24, height: 28)
                         }
                         .buttonStyle(QuietButtonStyle())
-                        .accessibilityLabel(entry.title)
+                        .accessibilityLabel(localized(entry.titleKey))
                     }
                     .padding(.leading, 15)
                     .padding(.trailing, 10)
@@ -156,7 +160,7 @@ struct ToolSettingsView: View {
     }
 
     private var shortcuts: some View {
-        let entries = tools.enabled.filter { $0.shortcutTitle != nil && tools.tool($0.id)?.shortcutBindings != nil }
+        let entries = tools.enabled.filter { $0.shortcutTitleKey != nil && tools.tool($0.id)?.shortcutBindings != nil }
         return VStack(alignment: .leading, spacing: 0) {
             heading(localized("Shortcuts"), localized("Global shortcuts work across apps."))
             if entries.isEmpty {
@@ -187,7 +191,7 @@ struct ToolSettingsView: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(localized("Enable this tool")).font(.system(size: 13.5, weight: .medium))
-                    Text(entry.shortcutTitle == nil ? localized("Show in the menu bar.") : localized("Show in the menu bar and enable shortcuts."))
+                    Text(entry.shortcutTitleKey == nil ? localized("Show in the menu bar.") : localized("Show in the menu bar and enable shortcuts."))
                         .font(.system(size: 12))
                         .foregroundStyle(NoonPalette.mute)
                         .fixedSize(horizontal: false, vertical: true)
@@ -203,7 +207,7 @@ struct ToolSettingsView: View {
                 content.padding(.top, 20)
             }
 
-            if let action = entry.shortcutTitle {
+            if let action = entry.shortcutTitleKey {
                 Text(localized("Global Shortcut"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(NoonPalette.mute)
@@ -215,7 +219,7 @@ struct ToolSettingsView: View {
                         .settingsGroup()
                 } else {
                     HStack {
-                        Text(action).font(.system(size: 13))
+                        Text(localized(action)).font(.system(size: 13))
                         Spacer()
                         Image(systemName: "keyboard")
                     }
@@ -237,7 +241,7 @@ struct ToolSettingsView: View {
     }
 
     private func enableSwitch(_ entry: ToolRegistration) -> some View {
-        Toggle(entry.title, isOn: Binding(
+        Toggle(localized(entry.titleKey), isOn: Binding(
             get: { tools.isEnabled(entry.id) },
             set: { tools.setEnabled($0, for: entry.id) }
         ))
@@ -245,11 +249,11 @@ struct ToolSettingsView: View {
         .toggleStyle(.switch)
         .controlSize(.regular)
         .accessibilityIdentifier("noon.tools.\(entry.id.rawValue)")
-        .accessibilityLabel(entry.title)
+        .accessibilityLabel(localized(entry.titleKey))
     }
 }
 
-private extension View {
+extension View {
     func settingsGroup() -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return background(NoonPalette.surface, in: shape)

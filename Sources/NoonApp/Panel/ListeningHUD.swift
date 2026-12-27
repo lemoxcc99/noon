@@ -9,7 +9,7 @@ final class ListeningHUD {
     private var panel: NSPanel?
     private var dismissal: Task<Void, Never>?
 
-    func show(_ result: Result<ListeningDevice, ListeningError>, avoiding panelFrame: NSRect? = nil) {
+    func show(_ result: Result<ListeningDevice, ListeningError>, language: AppLanguage, avoiding panelFrame: NSRect? = nil) {
         hide()
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
             ?? NSScreen.main else { return }
@@ -17,10 +17,10 @@ final class ListeningHUD {
         let symbol: String
         switch result {
         case .success(let device):
-            label = device.mode.title
+            label = language(device.mode.titleKey)
             symbol = device.mode == .noiseCancellation ? "waveform.slash" : "ear"
         case .failure(let error):
-            label = error.message
+            label = language(error.messageKey)
             symbol = error == .selectHeadphones || error == .selectOutput ? "headphones" : "exclamationmark.circle"
         }
 

@@ -3,6 +3,7 @@
 import SwiftUI
 
 struct WorkbenchView: View {
+    @Environment(\.noonLanguage) private var localized
     let session: PanelSession
 
     var body: some View {
@@ -72,8 +73,8 @@ struct WorkbenchView: View {
                                     .frame(width: 40, height: 30)
                             }
                             .buttonStyle(QuietButtonStyle(active: selected))
-                            .help(entry.title)
-                            .accessibilityLabel(entry.title)
+                            .help(localized(entry.titleKey))
+                            .accessibilityLabel(localized(entry.titleKey))
                             .accessibilityAddTraits(selected ? .isSelected : [])
                             .id(entry.id)
                         }
@@ -87,7 +88,7 @@ struct WorkbenchView: View {
                 Menu {
                     ForEach(entries) { entry in
                         Button { session.select(entry.id) } label: {
-                            Label(entry.title, systemImage: entry.id == current ? "checkmark" : entry.symbol)
+                            Label(localized(entry.titleKey), systemImage: entry.id == current ? "checkmark" : entry.symbol)
                         }
                     }
                 } label: {

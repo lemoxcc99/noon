@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Foundation
+import Observation
+import SwiftUI
+
+enum AppLanguage: String, CaseIterable, Sendable {
+    case simplifiedChinese = "zh-Hans"
+    case english = "en"
+
+    var nativeName: String {
+        switch self {
+        case .simplifiedChinese: "简体中文"
+        case .english: "English"
+        }
+    }
+
+    static func matching(_ preferences: [String]) -> Self {
+        for identifier in preferences {
+            switch Locale.Language(identifier: identifier).languageCode?.identifier {
+            case "zh": return .simplifiedChinese
+            case "en": return .english
+            default: continue
+            }
+        }
+        return .english
+    }
+
+    // English source keys are also the fallback. Never ask the system-selected
+    // bundle to resolve an explicit English choice on a Chinese Mac.
+    private static let translations: [Self: Bundle] = {
+        var result: [Self: Bundle] = [:]
+        for language in allCases where language != .english {
+            if let url = Bundle.module.url(forResource: language.rawValue, withExtension: "lproj") {
+                result[language] = Bundle(url: url)
+            }
+        }
+        return result
+    }()
+
+    func callAsFunction(_ key: String) -> String {
+        Self.translations[self]?.localizedString(forKey: key, value: key, table: nil) ?? key
+    }
+}
+
+@MainActor
+@Observable
+final class AppPreferences {
+    private let defaults: UserDefaults
+    private static let languageKey = "app.language"
+    @ObservationIgnored var onLanguageChange: ((AppLanguage) -> Void)?
+
+    private(set) var systemLanguage: AppLanguage
+    // No override means future system language changes should apply as well.
+    var languageOverride: AppLanguage? {
+        didSet {
+            guard oldValue != languageOverride else { return }
+            defaults.set(languageOverride?.rawValue, forKey: Self.languageKey)
+            if (oldValue ?? systemLanguage) != language { onLanguageChange?(language) }
+        }
+    }
+
+    var language: AppLanguage { languageOverride ?? systemLanguage }
+
+    init(defaults: UserDefaults, preferredLanguages: [String] = Locale.preferredLanguages) {
+        self.defaults = defaults
+        systemLanguage = .matching(preferredLanguages)
+        languageOverride = defaults.string(forKey: Self.languageKey).flatMap(AppLanguage.init(rawValue:))
+    }
+
+    func refreshSystemLanguage(_ preferences: [String] = Locale.preferredLanguages) {
+        let resolved = AppLanguage.matching(preferences)
+        guard resolved != systemLanguage else { return }
+        systemLanguage = resolved
+        if languageOverride == nil { onLanguageChange?(resolved) }
+    }
+}
+
+private struct LanguageKey: EnvironmentKey {
+    static let defaultValue = AppLanguage.matching(Locale.preferredLanguages)
+}
+
+extension EnvironmentValues {
+    var noonLanguage: AppLanguage {
+        get { self[LanguageKey.self] }
+        set { self[LanguageKey.self] = newValue }
+    }
+}

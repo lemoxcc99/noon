@@ -6,6 +6,7 @@ import SwiftUI
 import Observation
 
 enum SettingsDestination: Hashable {
+    case general
     case catalog
     case shortcuts
     case tool(ToolID)
@@ -15,11 +16,12 @@ enum SettingsDestination: Hashable {
 @Observable
 final class SettingsSession {
     let tools: ToolRuntime
-    private(set) var selection: SettingsDestination
+    let preferences: AppPreferences
+    private(set) var selection: SettingsDestination = .general
 
-    init(tools: ToolRuntime) {
+    init(tools: ToolRuntime, preferences: AppPreferences) {
         self.tools = tools
-        selection = tools.catalog.count == 1 && !tools.isEmpty ? .tool(tools.catalog[0].id) : .catalog
+        self.preferences = preferences
     }
 
     func select(_ destination: SettingsDestination) {
@@ -45,14 +47,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     let session: SettingsSession
     private var keyMonitor: Any?
 
-    init(tools: ToolRuntime) {
-        session = SettingsSession(tools: tools)
+    init(tools: ToolRuntime, preferences: AppPreferences) {
+        session = SettingsSession(tools: tools, preferences: preferences)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 754, height: 464),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
-        window.title = localized("Noon Settings")
+        window.title = preferences.language("Noon Settings")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.isMovableByWindowBackground = true
@@ -62,7 +64,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        window.contentView = HostingContainer(rootView: ToolSettingsView(session: session))
+        window.contentView = HostingContainer(rootView: ToolSettingsView(session: session), preferences: preferences)
         window.center()
         super.init(window: window)
         window.delegate = self

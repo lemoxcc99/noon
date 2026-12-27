@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import Carbon.HIToolbox
+import Foundation
+import NoonCore
+import Testing
+@testable import NoonApp
+
+@MainActor
+struct LocalizationTests {
+    @Test("Use the first supported language, even when the system includes a region or script")
+    func systemMatching() {
+        #expect(AppLanguage.matching(["en-GB", "zh-Hans"]) == .english)
+        #expect(AppLanguage.matching(["de-DE", "zh-Hans-CN", "en-US"]) == .simplifiedChinese)
+        #expect(AppLanguage.matching(["zh_CN"]) == .simplifiedChinese)
+        #expect(AppLanguage.matching(["zh-Hant-TW"]) == .simplifiedChinese)
+        #expect(AppLanguage.matching(["fr-FR"]) == .english)
+        #expect(AppLanguage.matching([]) == .english)
+    }
+
+    @Test("Override survives relaunch, follows system again when cleared and leaves other domains alone")
+    func persistence() {
+        let first = ToolFixture()
+        let second = ToolFixture()
+        defer {
+            first.cleanup()
+            second.cleanup()
+        }
+        let original = first.defaults.array(forKey: "AppleLanguages") as? [String]
+        let preferences = AppPreferences(defaults: first.defaults, preferredLanguages: ["zh-CN"])
+        var changes: [AppLanguage] = []
+        preferences.onLanguageChange = { changes.append($0) }
+        #expect(preferences.languageOverride == nil)
+        #expect(preferences.language == .simplifiedChinese)
+
+        preferences.languageOverride = .english
+        preferences.languageOverride = .english
+        preferences.refreshSystemLanguage(["en-US"])
+        preferences.refreshSystemLanguage(["zh-Hans"])
+        #expect(changes == [.english])
+        #expect(AppPreferences(defaults: first.defaults, preferredLanguages: ["zh-CN"]).language == .english)
+        #expect(AppPreferences(defaults: second.defaults, preferredLanguages: ["zh-CN"]).language == .simplifiedChinese)
+
+        preferences.languageOverride = nil
+        #expect(preferences.language == .simplifiedChinese)
+        preferences.refreshSystemLanguage(["en-US"])
+        #expect(changes == [.english, .simplifiedChinese, .english])
+        #expect(AppPreferences(defaults: first.defaults).languageOverride == nil)
+        #expect(first.defaults.array(forKey: "AppleLanguages") as? [String] == original)
+    }
+
+    @Test("Choosing the current system language still pins the preference")
+    func sameLanguage() {
+        let fixture = ToolFixture()
+        defer { fixture.cleanup() }
+        let preferences = AppPreferences(defaults: fixture.defaults, preferredLanguages: ["zh-Hans"])
+        preferences.languageOverride = .simplifiedChinese
+        preferences.refreshSystemLanguage(["en-US"])
+        #expect(preferences.language == .simplifiedChinese)
+        #expect(AppPreferences(defaults: fixture.defaults, preferredLanguages: ["en-US"]).language == .simplifiedChinese)
+        preferences.languageOverride = nil
+        #expect(preferences.language == .english)
+    }
+
+    @Test("Tool labels, status and key names use the selected language without restarting a tool")
+    func toolLanguage() throws {
+        let fixture = ToolFixture()
+        defer { fixture.cleanup() }
+        let tools = fixture.makeRuntime()
+        defer { tools.shutdown() }
+        let preferences = AppPreferences(defaults: fixture.defaults, preferredLanguages: ["en"])
+        let entry = try #require(tools.current)
+        let tool = try #require(tools.listeningModes)
+        let token = try #require(fixture.keys.actions.keys.first)
+        let status = ListeningStatus(.failure(.selectHeadphones))
+        let space = KeyChord(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey))
+        #expect(preferences.language(entry.titleKey) == "Listening Modes")
+        #expect(preferences.language(status.detailKey) == "Connect noise-cancelling headphones first.")
+        #expect(space.label(in: preferences.language) == "⌃Space")
+
+        preferences.languageOverride = .simplifiedChinese
+        #expect(preferences.language(entry.titleKey) == "聆听模式")
+        #expect(preferences.language(entry.summaryKey) == "一键切换降噪与通透")
+        let shortcut = try #require(entry.shortcutTitleKey)
+        #expect(preferences.language(shortcut) == "切换降噪与通透")
+        #expect(preferences.language(status.detailKey) == "请先连接支持降噪的耳机")
+        #expect(preferences.language(ListeningMode.noiseCancellation.titleKey) == "降噪")
+        #expect(preferences.language(ListeningMode.transparency.titleKey) == "通透")
+        #expect(space.label(in: preferences.language) == "⌃空格")
+        #expect(preferences.language("New untranslated text") == "New untranslated text")
+        #expect(tools.listeningModes === tool)
+        #expect(fixture.keys.actions.keys.first == token)
+        #expect(fixture.headphones.writes.withLock { $0.isEmpty })
+    }
+
+    @Test("All listening errors and new settings labels have a Chinese translation")
+    func translationCoverage() {
+        let errors: [ListeningError] = [
+            .selectHeadphones, .selectOutput, .unsupported, .readOnly, .unreadable,
+            .outputChanged, .writeFailed, .unconfirmed, .cancelled
+        ]
+        let keys = ["General", "App Language", "Follow System", "Changes apply immediately to Noon only.",
+                    "Settings", "Noon Settings", "Hide Noon", "Close", "Quit Noon"] + errors.map(\.messageKey)
+        for key in keys {
+            #expect(AppLanguage.english(key) == key)
+            #expect(AppLanguage.simplifiedChinese(key) != key)
+            #expect(!AppLanguage.simplifiedChinese(key).isEmpty)
+        }
+    }
+}
