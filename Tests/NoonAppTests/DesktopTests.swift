@@ -304,8 +304,11 @@ struct DesktopTests {
         try await settle()
         try snapshot(window, name: "general-minimum-en")
 
-        try click(in: window, x: 330, fromTop: 194)
+        try click(in: window, x: 330, fromTop: 169)
+        try click(in: window, x: 550, fromTop: 310)
         try await settle()
+        #expect(root.preferences.theme == .dark)
+        #expect(AppPreferences(defaults: fixture.defaults).theme == .dark)
         #expect(root.preferences.language == .simplifiedChinese)
         #expect(window.title == "Noon 设置")
         #expect(controller.session.selection == .general)
@@ -562,7 +565,10 @@ struct DesktopTests {
         #expect(unchanged)
         #expect(!panel.isKeyWindow)
         #expect(panel.accessibilityLabel() == localized(ListeningMode.transparency.titleKey))
-        try await Task.sleep(for: .milliseconds(1800))
+        let dismissalDeadline = ContinuousClock.now + .seconds(3)
+        while panel.isVisible && ContinuousClock.now < dismissalDeadline {
+            try await Task.sleep(for: .milliseconds(40))
+        }
         #expect(!panel.isVisible)
         fixture.headphones.mode.withLock { $0 = nil }
         try dispatch(kEventHotKeyPressed, token: first)

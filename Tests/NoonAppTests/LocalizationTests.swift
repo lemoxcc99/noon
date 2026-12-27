@@ -8,6 +8,30 @@ import Testing
 
 @MainActor
 struct LocalizationTests {
+    @Test("Appearance defaults to the system, restores explicit choices and clears the override")
+    func appearancePreference() {
+        let fixture = ToolFixture()
+        defer { fixture.cleanup() }
+        let defaults = fixture.defaults
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.languageOverride = .english
+        var changes: [AppTheme] = []
+        preferences.onThemeChange = { changes.append($0) }
+        #expect(preferences.theme == .system)
+        #expect(preferences.theme.appearance == nil)
+        for theme in [AppTheme.light, .dark, .system] {
+            preferences.theme = theme
+            preferences.theme = theme
+            let restored = AppPreferences(defaults: defaults)
+            #expect(restored.theme == theme)
+            #expect(restored.languageOverride == .english)
+        }
+        #expect(changes == [.light, .dark, .system])
+        #expect(defaults.object(forKey: "app.theme") == nil)
+        defaults.set("unknown", forKey: "app.theme")
+        #expect(AppPreferences(defaults: defaults).theme == .system)
+    }
+
     @Test("Resolve Chinese resources in both SwiftPM directory layouts",
           arguments: ["zh-Hans", "zh-hans"])
     func languageDirectory(_ name: String) throws {
@@ -124,6 +148,7 @@ struct LocalizationTests {
             .outputChanged, .writeFailed, .unconfirmed, .cancelled
         ]
         let keys = ["General", "App Language", "Follow System", "Changes apply immediately to Noon only.",
+                    "Appearance", "Light", "Dark",
                     "Settings", "Noon Settings", "About Noon", "Hide Noon", "Hide Others", "Show All", "Quit Noon",
                     "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All",
                     "Window", "Minimize", "Zoom", "Close"] + errors.map(\.messageKey)

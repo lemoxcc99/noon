@@ -55,7 +55,9 @@ If you have noise cancellation on when someone stops by your desk, press **⌃�
 
 In **Settings → Manage Tools**, turning off Listening Modes releases the shortcut and stops monitoring the audio output. Noon remembers your shortcut for next time. To quit the app entirely, click **Quit** in the panel.
 
-Choose **Follow System**, **Simplified Chinese**, or **English** in **Settings → General → App Language**. Changes take effect immediately in Noon and persist after restart.
+## Language and appearance
+
+Open **Settings → General**. Choose **Follow System**, **Simplified Chinese**, or **English** under **App Language**. Under **Appearance**, choose **Light**, **Dark**, or **Follow System**. Both preferences apply immediately to Noon and persist after restart.
 
 On the desktop, opening Settings puts Noon in the Dock and adds its menus to the menu bar. Press **⌘M** to minimize the window or **⌘W** to close it. Noon stays in the menu bar after the last window closes.
 

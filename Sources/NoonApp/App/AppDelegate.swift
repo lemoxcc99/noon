@@ -17,6 +17,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func start(with root: CompositionRoot) {
         compositionRoot = root
+        NSApp.appearance = root.preferences.theme.appearance
+        root.preferences.onThemeChange = { NSApp.appearance = $0.appearance }
         installMainMenu(in: root.preferences.language)
         root.onLanguageChange = { [weak self] in self?.installMainMenu(in: $0) }
         NotificationCenter.default.addObserver(

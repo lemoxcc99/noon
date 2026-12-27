@@ -1,8 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import AppKit
 import Foundation
 import Observation
 import SwiftUI
+
+enum AppTheme: String, CaseIterable, Sendable {
+    case system, light, dark
+
+    var titleKey: String {
+        switch self {
+        case .system: "Follow System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
+    @MainActor var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
 
 enum AppLanguage: String, CaseIterable, Sendable {
     case simplifiedChinese = "zh-Hans"
@@ -54,7 +75,17 @@ enum AppLanguage: String, CaseIterable, Sendable {
 final class AppPreferences {
     private let defaults: UserDefaults
     private static let languageKey = "app.language"
+    private static let themeKey = "app.theme"
     @ObservationIgnored var onLanguageChange: ((AppLanguage) -> Void)?
+    @ObservationIgnored var onThemeChange: ((AppTheme) -> Void)?
+
+    var theme: AppTheme {
+        didSet {
+            guard oldValue != theme else { return }
+            defaults.set(theme == .system ? nil : theme.rawValue, forKey: Self.themeKey)
+            onThemeChange?(theme)
+        }
+    }
 
     private(set) var systemLanguage: AppLanguage
     // No override means future system language changes should apply as well.
@@ -70,6 +101,7 @@ final class AppPreferences {
 
     init(defaults: UserDefaults, preferredLanguages: [String] = Locale.preferredLanguages) {
         self.defaults = defaults
+        theme = defaults.string(forKey: Self.themeKey).flatMap(AppTheme.init(rawValue:)) ?? .system
         systemLanguage = .matching(preferredLanguages)
         languageOverride = defaults.string(forKey: Self.languageKey).flatMap(AppLanguage.init(rawValue:))
     }

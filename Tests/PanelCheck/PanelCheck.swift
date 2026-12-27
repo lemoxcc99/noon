@@ -23,7 +23,6 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         let application = NSApplication.shared
         let delegate = PanelCheck()
         application.delegate = delegate
-        application.appearance = NSAppearance(named: .darkAqua)
         withExtendedLifetime(delegate) { application.run() }
     }
 
@@ -51,6 +50,8 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             ListeningModesTool(hardware: fixture.headphones, shortcuts: fixture.bindings(), observation: nil)
         }
         appDelegate.start(with: root)
+        guard root.preferences.theme == .system, NSApp.appearance == nil else { throw CheckFailed.appearance }
+        root.preferences.theme = .dark
         let controller = root.panelController
         defer {
             controller.dismiss(restorePreviousApp: true)
@@ -97,6 +98,16 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         let systemLanguage = preferences.systemLanguage
         let originalFrame = settings.frame
         let registration = fixture.keys.actions.keys.first
+        func verifyAppearance(_ theme: AppTheme) throws {
+            let target = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
+            guard preferences.theme == theme,
+                  AppPreferences(defaults: fixture.defaults).theme == theme,
+                  NSApp.appearance?.name == theme.appearance?.name,
+                  settings.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == target,
+                  panel.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == target else {
+                throw CheckFailed.appearance
+            }
+        }
         guard preferences.languageOverride == nil else { throw CheckFailed.language }
         // Let the first macOS window-opening animation finish before measuring the edges.
         try await settle()
@@ -113,8 +124,9 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             throw CheckFailed.language
         }
         try await check(settings, name: "general-en", top: settingsTop)
-        settings.appearance = NSAppearance(named: .aqua)
+        clickSetting(470, 345)
         try await settle()
+        try verifyAppearance(.light)
         try await check(settings, name: "general-en-light", top: settingsTop)
         clickSetting(405, 194)
         try await settle()
@@ -128,8 +140,15 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             throw CheckFailed.language
         }
         try await check(settings, name: "general-zh-light", top: settingsTop)
-        settings.appearance = nil
+        try verifyAppearance(.light)
+        clickSetting(300, 345)
         try await settle()
+        try verifyAppearance(.system)
+        try await check(settings, name: "general-system", top: settingsTop)
+        clickSetting(640, 345)
+        try await settle()
+        try verifyAppearance(.dark)
+        print("PASS live system, light and dark appearance, independent language selection and persistence")
         try await check(settings, name: "general-zh", top: settingsTop)
         fixture.keys.press(.defaultToggle)
         try await settle()
@@ -377,13 +396,15 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             $0.isVisible && $0.level == .statusBar && $0.styleMask.contains(.nonactivatingPanel)
         }), let screen = hud.screen, !hud.isKeyWindow, hud.accessibilityLabel() == label,
             panel?.intersects(hud.frame) != true else { throw CheckFailed.shortcutFeedback }
+        guard hud.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) ==
+            NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) else { throw CheckFailed.appearance }
         let top = screen.visibleFrame.maxY - 28
         let target = panel.map { abs(hud.frame.maxY - top) < 1 ? top : $0.minY - 10 } ?? top
         try await check(hud, name: name, top: target)
     }
 
     private enum CheckFailed: Error {
-        case activation, about
+        case activation, about, appearance
         case language, missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
         case shortcutFeedback, lostFocus, timedOut, quit, focus, settingsKey, closeKey
     }

@@ -43,6 +43,9 @@
 "All enabled tools" = "已启用的工具";
 "General" = "通用";
 "App Language" = "界面语言";
+"Appearance" = "外观";
+"Light" = "浅色";
+"Dark" = "深色";
 "Follow System" = "跟随系统";
 "Simplified Chinese" = "简体中文";
 "Changes apply immediately to Noon only." = "更改立即生效，仅适用于 Noon。";

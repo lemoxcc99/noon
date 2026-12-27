@@ -11,33 +11,36 @@ struct ToolSettingsView: View {
         HStack(spacing: 0) {
             sidebar
             Rectangle().fill(NoonPalette.hairline).frame(width: 0.5)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        switch session.selection {
-                        case .general:
-                            GeneralSettingsView(preferences: session.preferences)
-                        case .catalog:
-                            catalog
-                        case .shortcuts:
-                            shortcuts
-                        case .tool(let id):
-                            if let entry = tools.catalog.first(where: { $0.id == id }) {
-                                toolDetail(entry)
+            GeometryReader { geometry in
+                let compact = session.selection == .general && geometry.size.height < 444
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            switch session.selection {
+                            case .general:
+                                GeneralSettingsView(preferences: session.preferences, compact: compact)
+                            case .catalog:
+                                catalog
+                            case .shortcuts:
+                                shortcuts
+                            case .tool(let id):
+                                if let entry = tools.catalog.first(where: { $0.id == id }) {
+                                    toolDetail(entry)
+                                }
                             }
                         }
+                        .frame(maxWidth: 660, alignment: .topLeading)
+                        .padding(.horizontal, 32)
+                        .padding(.top, 45)
+                        .padding(.bottom, compact ? 12 : 30)
+                        .frame(maxWidth: .infinity, alignment: .top)
                     }
-                    .frame(maxWidth: 660, alignment: .topLeading)
-                    .padding(.horizontal, 32)
-                    .padding(.top, 45)
-                    .padding(.bottom, 30)
-                    .frame(maxWidth: .infinity, alignment: .top)
-                }
-                .id(session.selection)
-                .background(NoonPalette.canvas)
-                .onChange(of: session.selection, initial: true) { _, page in
-                    if page == .shortcuts, let current = tools.current {
-                        proxy.scrollTo(current.id)
+                    .id(session.selection)
+                    .background(NoonPalette.canvas)
+                    .onChange(of: session.selection, initial: true) { _, page in
+                        if page == .shortcuts, let current = tools.current {
+                            proxy.scrollTo(current.id)
+                        }
                     }
                 }
             }

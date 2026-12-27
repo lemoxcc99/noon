@@ -17,9 +17,11 @@ Noon 以菜单栏应用启动。设置和「关于 Noon」共用 [WindowActivati
 
 在其他应用的全屏空间中，设置优先留在当前空间。[FullScreenSpace](Sources/NoonApp/App/FullScreenSpace.swift) 参考 [Vorssaint 的实现](https://github.com/vorssaint/vorssaint-utils/blob/v3.4.7/Sources/Vorssaint/Services/Switcher/SpaceWindowBridge.swift#L121-L206)，通过两个非公开的 WindowServer 接口只读判断目标显示器的当前空间类型。接口或数据不可用时回退到 AppKit，此时可能无法识别其他应用的全屏状态。
 
-## 界面语言
+## 界面语言与外观
 
 应用级选项放在[通用设置](Sources/NoonApp/Settings/GeneralSettingsView.swift)，由 [AppPreferences](Sources/NoonApp/App/AppPreferences.swift) 管理。每个应用实例使用自己的偏好域。只有用户明确指定的语言才写入 `app.language`，跟随系统时清除该键。
+
+外观单独保存在 `app.theme`。选择跟随系统时移除该键，清空 `NSApp.appearance` 让系统接管。新增窗口和面板默认继承应用外观，颜色使用 [NoonPalette](Sources/NoonApp/UI/NoonTheme.swift) 中的动态色。
 
 - SwiftUI 视图使用 `@Environment(\.noonLanguage) private var localized` 和 `Text(localized("Settings"))`。英文原文是查找键和回退值，中文译文放在 [Localizable.strings](Sources/NoonApp/Resources/zh-Hans.lproj/Localizable.strings)。设备名和用户输入按原文显示。
 - 工具注册只保存标题、摘要和快捷键名称的键。AppKit 菜单及浮层在显示时读取当前语言。避免在工具初始化时缓存译文，也不要用翻译后的名称作为工具或偏好的标识。
