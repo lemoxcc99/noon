@@ -124,7 +124,9 @@ struct LocalizationTests {
             .outputChanged, .writeFailed, .unconfirmed, .cancelled
         ]
         let keys = ["General", "App Language", "Follow System", "Changes apply immediately to Noon only.",
-                    "Settings", "Noon Settings", "Hide Noon", "Close", "Quit Noon"] + errors.map(\.messageKey)
+                    "Settings", "Noon Settings", "About Noon", "Hide Noon", "Hide Others", "Show All", "Quit Noon",
+                    "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All",
+                    "Window", "Minimize", "Zoom", "Close"] + errors.map(\.messageKey)
         for key in keys {
             #expect(AppLanguage.english(key) == key)
             #expect(AppLanguage.simplifiedChinese(key) != key)

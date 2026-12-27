@@ -53,35 +53,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        compositionRoot?.openPanel()
+        if sender.activationPolicy() == .regular {
+            compositionRoot?.openSettings()
+        } else {
+            compositionRoot?.openPanel()
+        }
         return false
     }
 
     private func installMainMenu(in localized: AppLanguage) {
         let mainMenu = NSMenu()
+        func submenu(_ title: String) -> NSMenu {
+            let menu = NSMenu(title: title)
+            mainMenu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = menu
+            return menu
+        }
 
-        let appMenuItem = NSMenuItem()
-        let appMenu = NSMenu(title: "Noon")
-        let settings = NSMenuItem(
-            title: localized("Settings") + "…", action: #selector(openSettingsAction(_:)), keyEquivalent: ","
-        )
-        settings.target = self
-        appMenu.addItem(settings)
-        appMenu.addItem(.separator())
-        appMenu.addItem(
-            withTitle: localized("Hide Noon"),
-            action: #selector(NSApplication.hide(_:)),
-            keyEquivalent: "h"
-        )
-        appMenu.addItem(.separator())
-        let close = NSMenuItem(title: localized("Close"), action: #selector(closeWindowAction(_:)), keyEquivalent: "w")
-        close.target = self
-        appMenu.addItem(close)
-        appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: localized("Quit Noon"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        appMenuItem.submenu = appMenu
-        mainMenu.addItem(appMenuItem)
+        let app = submenu("Noon")
+        app.addItem(withTitle: localized("About Noon"), action: #selector(openAboutAction), keyEquivalent: "").target = self
+        app.addItem(.separator())
+        app.addItem(withTitle: localized("Settings") + "…", action: #selector(openSettingsAction), keyEquivalent: ",").target = self
+        app.addItem(.separator())
+        app.addItem(withTitle: localized("Hide Noon"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(
+            withTitle: localized("Hide Others"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h"
+        ).keyEquivalentModifierMask = [.command, .option]
+        app.addItem(withTitle: localized("Show All"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: localized("Quit Noon"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        // Leave editing actions untargeted so AppKit validates them against the current first responder.
+        let edit = submenu(localized("Edit"))
+        edit.addItem(withTitle: localized("Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: localized("Redo"), action: Selector(("redo:")), keyEquivalent: "z")
+            .keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: localized("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: localized("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: localized("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: localized("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+
+        let window = submenu(localized("Window"))
+        window.addItem(withTitle: localized("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: localized("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        window.addItem(.separator())
+        window.addItem(withTitle: localized("Close"), action: #selector(closeWindowAction), keyEquivalent: "w").target = self
+
         NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = window
+    }
+
+    @objc private func openAboutAction(_ sender: Any?) {
+        compositionRoot?.openAbout()
     }
 
     @objc private func openSettingsAction(_ sender: Any?) {

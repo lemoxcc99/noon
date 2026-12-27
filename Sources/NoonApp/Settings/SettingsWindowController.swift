@@ -45,9 +45,11 @@ final class SettingsSession {
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     let session: SettingsSession
+    private let activation: WindowActivationPolicy
     private var keyMonitor: Any?
 
-    init(tools: ToolRuntime, preferences: AppPreferences) {
+    init(tools: ToolRuntime, preferences: AppPreferences, activation: WindowActivationPolicy = WindowActivationPolicy()) {
+        self.activation = activation
         session = SettingsSession(tools: tools, preferences: preferences)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 754, height: 464),
@@ -73,17 +75,28 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ destination: SettingsDestination? = nil) {
+    func show(_ destination: SettingsDestination? = nil, overFullScreen: Bool = false) {
         guard let window else { return }
         if let destination { session.select(destination) }
+        let stayOnSpace = overFullScreen && !window.styleMask.contains(.fullScreen)
+        if stayOnSpace {
+            activation.exclude(window)
+        } else {
+            activation.include(window)
+        }
         if window.isMiniaturized { window.deminiaturize(nil) }
         if keyMonitor == nil {
             keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 self?.handleKey(event) == true ? nil : event
             }
         }
-        if !NSApp.isActive { NSApp.activate() }
-        window.makeKeyAndOrderFront(nil)
+        // Over another app's full-screen window, put Settings on that Space
+        // before activation so macOS doesn't travel to an empty desktop.
+        if stayOnSpace { window.makeKeyAndOrderFront(nil) }
+        // This is an explicit request to open Settings. A cooperative activate()
+        // can leave the launching app in front when starting via --open-settings.
+        NSApp.activate(ignoringOtherApps: true)
+        if !stayOnSpace { window.makeKeyAndOrderFront(nil) }
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -103,9 +116,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         guard let window, window.isVisible,
               event.window === window || (event.window == nil && window.isKeyWindow) else { return false }
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        if modifiers == .command && [kVK_ANSI_Q, kVK_ANSI_W, kVK_ANSI_Comma].contains(Int(event.keyCode)) {
+        // Keep application and window commands available while recording.
+        let key = Int(event.keyCode)
+        if modifiers == .command && [kVK_ANSI_Q, kVK_ANSI_W, kVK_ANSI_Comma, kVK_ANSI_H, kVK_ANSI_M].contains(key) {
             return false
         }
+        if modifiers == [.command, .option], key == kVK_ANSI_H { return false }
         if session.tools.bindings.first(where: { $0.recording })?.capture(event) == true { return true }
         guard Int(event.keyCode) == kVK_Escape, modifiers.isEmpty else { return false }
         if let input = window.firstResponder as? NSTextInputClient, input.hasMarkedText() { return false }

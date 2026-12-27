@@ -57,6 +57,8 @@ In **Settings → Manage Tools**, turning off Listening Modes releases the short
 
 Choose **Follow System**, **Simplified Chinese**, or **English** in **Settings → General → App Language**. Changes take effect immediately in Noon and persist after restart.
 
+On the desktop, opening Settings puts Noon in the Dock and adds its menus to the menu bar. Press **⌘M** to minimize the window or **⌘W** to close it. Noon stays in the menu bar after the last window closes.
+
 ## Will my headphones work?
 
 Noon uses Core Audio to control the current Bluetooth output. The shortcut works when macOS can read the active mode and switch to both Noise Cancellation and Transparency. Some headphones only let you change modes on the device or in a companion app. Support can vary with macOS, the driver, and the headphone firmware.

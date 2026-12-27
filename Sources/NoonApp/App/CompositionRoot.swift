@@ -10,6 +10,7 @@ final class CompositionRoot {
     private let defaults: UserDefaults
     private let listeningModesFactory: @MainActor () -> ListeningModesTool
     private let hud = ListeningHUD()
+    private let activation = WindowActivationPolicy()
 
     private(set) lazy var tools = ToolRuntime(defaults: defaults, catalog: [
         .listeningModes { [unowned self] in self.makeListeningModesTool() }
@@ -53,17 +54,29 @@ final class CompositionRoot {
     }
 
     func openSettings(_ destination: SettingsDestination? = nil) {
+        let overFullScreen = panelController.isVisible ? panelController.openedOverFullScreen
+            : FullScreenSpace.isActive(on: NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)
         panelController.dismiss(restorePreviousApp: false)
         hud.hide()
         if settingsController == nil {
-            settingsController = SettingsWindowController(tools: tools, preferences: preferences)
+            settingsController = SettingsWindowController(tools: tools, preferences: preferences, activation: activation)
         }
-        settingsController?.show(destination)
+        settingsController?.show(destination, overFullScreen: overFullScreen)
+    }
+
+    func openAbout() {
+        panelController.dismiss(restorePreviousApp: false)
+        NSApp.orderFrontStandardAboutPanel(nil)
+        if let about = NSApp.keyWindow, about !== settingsController?.window {
+            activation.include(about)
+        }
     }
 
     func closeFrontWindow() {
         if panelController.isVisible {
             panelController.dismiss(restorePreviousApp: true)
+        } else if let key = NSApp.keyWindow, key !== settingsController?.window {
+            key.performClose(nil)
         } else {
             settingsController?.close()
         }

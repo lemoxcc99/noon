@@ -11,6 +11,12 @@
 
 面板只放快捷操作，管理选项放入设置。为新工具选择唯一的稳定标识，保持偏好相互隔离。停用时释放热键和监听器。不要依赖设备名称判断硬件能力。
 
+## 应用菜单与窗口
+
+Noon 以菜单栏应用启动。设置和「关于 Noon」共用 [WindowActivationPolicy](Sources/NoonApp/App/WindowActivationPolicy.swift)。普通桌面上打开独立窗口时，Noon 会显示 Dock 图标并提供应用菜单。最小化仍保留窗口，关闭最后一个窗口后恢复菜单栏常驻。快捷面板和提示浮层不参与这个切换。
+
+在其他应用的全屏空间中，设置优先留在当前空间。[FullScreenSpace](Sources/NoonApp/App/FullScreenSpace.swift) 参考 [Vorssaint 的实现](https://github.com/vorssaint/vorssaint-utils/blob/v3.4.7/Sources/Vorssaint/Services/Switcher/SpaceWindowBridge.swift#L121-L206)，通过两个非公开的 WindowServer 接口只读判断目标显示器的当前空间类型。接口或数据不可用时回退到 AppKit，此时可能无法识别其他应用的全屏状态。
+
 ## 界面语言
 
 应用级选项放在[通用设置](Sources/NoonApp/Settings/GeneralSettingsView.swift)，由 [AppPreferences](Sources/NoonApp/App/AppPreferences.swift) 管理。每个应用实例使用自己的偏好域。只有用户明确指定的语言才写入 `app.language`，跟随系统时清除该键。

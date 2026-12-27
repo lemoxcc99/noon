@@ -27,8 +27,12 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         withExtendedLifetime(delegate) { application.run() }
     }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        appDelegate.applicationWillFinishLaunching(notification)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { exit(2) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(2) }
         Task {
             do {
                 try await checkNavigation()
@@ -71,6 +75,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             throw CheckFailed.recording
         }
         try await check(panel, name: "home", top: top)
+        try await checkMenuOwnership(false)
         fixture.keys.press(.defaultToggle)
         try await settle()
         try await checkFeedback(root.preferences.language(ListeningError.selectHeadphones.messageKey), name: "first-launch-hud", avoiding: panel.frame)
@@ -95,11 +100,15 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard preferences.languageOverride == nil else { throw CheckFailed.language }
         // Let the first macOS window-opening animation finish before measuring the edges.
         try await settle()
+        try await checkMenuOwnership(true)
         try await check(settings, name: "general", top: settingsTop)
         clickSetting(405, 241)
         try await settle()
         guard preferences.languageOverride == .english, settings.title == "Noon Settings",
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "Settings…") != nil,
+              NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "About Noon") != nil,
+              NSApp.mainMenu?.item(withTitle: "Edit")?.submenu?.item(withTitle: "Copy") != nil,
+              NSApp.windowsMenu?.title == "Window", NSApp.windowsMenu?.item(withTitle: "Minimize") != nil,
               root.statusItemController.makeMenu().item(withTitle: "Listening Modes") != nil else {
             throw CheckFailed.language
         }
@@ -111,6 +120,9 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         guard preferences.languageOverride == .simplifiedChinese, settings.title == "Noon 设置",
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "设置…") != nil,
+              NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "关于 Noon") != nil,
+              NSApp.mainMenu?.item(withTitle: "编辑")?.submenu?.item(withTitle: "拷贝") != nil,
+              NSApp.windowsMenu?.title == "窗口", NSApp.windowsMenu?.item(withTitle: "最小化") != nil,
               root.statusItemController.makeMenu().item(withTitle: "聆听模式") != nil,
               AppPreferences(defaults: fixture.defaults).language == .simplifiedChinese else {
             throw CheckFailed.language
@@ -133,12 +145,24 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         clickSetting(85, 264)
         try await settle()
         guard session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
+        try command("m", key: kVK_ANSI_M, in: settings)
+        try await waitUntil { settings.isMiniaturized }
+        try await settle()
+        guard NSApp.activationPolicy() == .regular else { throw CheckFailed.activation }
+        _ = appDelegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+        try await waitUntil { !settings.isMiniaturized && settings.isKeyWindow }
+        try await checkMenuOwnership(true)
+        guard !controller.isVisible, session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
+        print("PASS Command-M and Dock reopen preserve the active settings page")
+        try await settle()
         try await check(settings, name: "settings", top: settingsTop)
         clickSetting(686, 252)
         try await settle()
         guard !root.tools.isEnabled(.listeningModes), fixture.keys.actions.isEmpty else { throw CheckFailed.toggle }
         try await check(settings, name: "disabled", top: settingsTop)
         settings.performClose(nil)
+        try await settle()
+        try await checkMenuOwnership(false)
         clickMenuBar()
         try await settle()
         guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
@@ -155,6 +179,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         guard root.tools.isEnabled(.listeningModes), fixture.keys.actions.count == 1 else { throw CheckFailed.toggle }
         settings.performClose(nil)
+        try await settle()
         clickMenuBar()
         try await settle()
         guard let tool = root.tools.listeningModes, tool.status.issue == .selectHeadphones else {
@@ -210,6 +235,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard !tool.shortcuts.recording, fixture.keys.actions.count == 1, !settings.isVisible,
               tool.shortcuts.saved == .defaultToggle else { throw CheckFailed.closeKey }
         print("PASS focus, Command-comma and Command-W")
+        try await checkMenuOwnership(false)
         clickMenuBar()
         try await settle()
         guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
@@ -224,7 +250,33 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard !controller.isVisible, settings.isVisible, session.selection == .shortcuts,
               root.settingsController?.window === settings else { throw CheckFailed.navigation }
         print("PASS Command-comma reopens General and the keycap targets Shortcuts in the open window")
+        try await checkMenuOwnership(true)
+        guard let menu = NSApp.mainMenu?.items.first?.submenu,
+              let item = menu.item(withTitle: preferences.language("About Noon")) else { throw CheckFailed.navigation }
+        menu.performActionForItem(at: menu.index(of: item))
+        try await settle()
+        guard let about = NSApp.keyWindow, about !== settings else { throw CheckFailed.about }
         settings.performClose(nil)
+        try await settle()
+        try await checkMenuOwnership(true)
+        try command("w", key: kVK_ANSI_W, in: about)
+        try await settle()
+        guard !about.isVisible else { throw CheckFailed.about }
+        try await checkMenuOwnership(false)
+        print("PASS closing the last standalone window returns Noon to the status bar")
+
+        let context = root.statusItemController.makeMenu()
+        guard let entry = context.item(withTitle: preferences.language("Settings") + "…") else {
+            throw CheckFailed.settingsKey
+        }
+        context.performActionForItem(at: context.index(of: entry))
+        try await settle()
+        try await checkMenuOwnership(true)
+        guard settings.isKeyWindow, session.selection == .general else { throw CheckFailed.settingsKey }
+        settings.performClose(nil)
+        try await settle()
+        try await checkMenuOwnership(false)
+        print("PASS status context menu opens Settings directly")
         clickMenuBar()
         try await settle()
         guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
@@ -283,6 +335,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         try await check(settings, name: "settings-light", top: settingsTop)
         settings.performClose(nil)
+        try await settle()
         fixture.headphones.mode.withLock { $0 = nil }
         clickMenuBar()
         try await settle()
@@ -292,6 +345,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         guard settings.isVisible, !controller.isVisible, session.selection == .general else { throw CheckFailed.reopen }
         settings.performClose(nil)
+        try await settle()
         clickMenuBar()
         try await settle()
         guard controller.isVisible, !settings.isVisible else { throw CheckFailed.reopen }
@@ -329,8 +383,37 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     }
 
     private enum CheckFailed: Error {
+        case activation, about
         case language, missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
         case shortcutFeedback, lostFocus, timedOut, quit, focus, settingsKey, closeKey
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !condition() {
+            guard ContinuousClock.now < deadline else { throw CheckFailed.timedOut }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+    }
+
+    private func checkMenuOwnership(_ expected: Bool) async throws {
+        let policy: NSApplication.ActivationPolicy = expected ? .regular : .accessory
+        guard NSApp.activationPolicy() == policy else { throw CheckFailed.activation }
+        do {
+            try await waitUntil {
+                let owner = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier
+                return owner != nil && (owner == ProcessInfo.processInfo.processIdentifier) == expected
+            }
+        } catch {
+            print("Menu bar owner expected", expected,
+                  "AppKit active", NSApp.isActive, "running active", NSRunningApplication.current.isActive,
+                  "keyWindow", NSApp.keyWindow?.title ?? "-",
+                  "menu owner", NSWorkspace.shared.menuBarOwningApplication?.processIdentifier ?? -1,
+                  "frontmost", NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1,
+                  "test app", ProcessInfo.processInfo.processIdentifier)
+            throw error
+        }
+        print("PASS menu bar ownership", expected)
     }
 
     private func waitForConfirmation(_ tool: ListeningModesTool) async throws {

@@ -18,6 +18,7 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
     private weak var lastAnchorButton: NSStatusBarButton?
+    private(set) var openedOverFullScreen = false
 
     var onVisibilityChanged: ((Bool) -> Void)?
 
@@ -56,6 +57,8 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         }
         let wasVisible = panel.isVisible
         if !wasVisible {
+            // Capture this before the panel can become the active application's key window.
+            openedOverFullScreen = FullScreenSpace.isActive(on: button?.window?.screen ?? NSScreen.main)
             activationHandoff.captureFrontmostApplication()
             NotificationCenter.default.addObserver(
                 self, selector: #selector(anchorMoved(_:)), name: NSWindow.didMoveNotification, object: nil
@@ -67,7 +70,7 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         installEventMonitors()
 
         panel.makeKeyAndOrderFront(nil)
-        if !NSApp.isActive { NSApp.activate() }
+        if !openedOverFullScreen, !NSApp.isActive { NSApp.activate() }
         panel.recalculateKeyViewLoop()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isVisible else { return }
@@ -85,6 +88,7 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         }
 
         removeEventMonitors()
+        openedOverFullScreen = false
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: nil)
         session.tools.setPanelVisible(false)
 
