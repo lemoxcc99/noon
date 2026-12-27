@@ -8,6 +8,15 @@ import Testing
 
 @MainActor
 struct LocalizationTests {
+    @Test("The Chinese language option and system hint use the current app language")
+    func languageNames() {
+        #expect(AppLanguage.simplifiedChinese.displayName(in: .english) == "Simplified Chinese")
+        #expect(AppLanguage.simplifiedChinese.displayName(in: .simplifiedChinese) == "简体中文")
+        for language in AppLanguage.allCases {
+            #expect(AppLanguage.english.displayName(in: language) == "English")
+        }
+    }
+
     @Test("Use the first supported language, even when the system includes a region or script")
     func systemMatching() {
         #expect(AppLanguage.matching(["en-GB", "zh-Hans"]) == .english)

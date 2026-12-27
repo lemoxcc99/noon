@@ -39,7 +39,7 @@ struct GeneralSettingsView: View {
 
     private func choice(_ language: AppLanguage?) -> some View {
         let selected = preferences.languageOverride == language
-        let title = language?.nativeName ?? localized("Follow System")
+        let title = language?.displayName(in: localized) ?? localized("Follow System")
         return Button {
             preferences.languageOverride = language
         } label: {
@@ -49,7 +49,7 @@ struct GeneralSettingsView: View {
                     .foregroundStyle(NoonPalette.ink)
                 Spacer()
                 if language == nil {
-                    Text(verbatim: preferences.systemLanguage.nativeName)
+                    Text(verbatim: preferences.systemLanguage.displayName(in: localized))
                         .font(.system(size: 12))
                         .foregroundStyle(NoonPalette.mute)
                 }

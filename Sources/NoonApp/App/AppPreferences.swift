@@ -8,9 +8,9 @@ enum AppLanguage: String, CaseIterable, Sendable {
     case simplifiedChinese = "zh-Hans"
     case english = "en"
 
-    var nativeName: String {
+    func displayName(in localized: AppLanguage) -> String {
         switch self {
-        case .simplifiedChinese: "简体中文"
+        case .simplifiedChinese: localized("Simplified Chinese")
         case .english: "English"
         }
     }

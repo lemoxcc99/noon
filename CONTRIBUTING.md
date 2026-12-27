@@ -17,7 +17,7 @@
 
 - SwiftUI 视图使用 `@Environment(\.noonLanguage) private var localized` 和 `Text(localized("Settings"))`。英文原文是查找键和回退值，中文译文放在 [Localizable.strings](Sources/NoonApp/Resources/zh-Hans.lproj/Localizable.strings)。设备名和用户输入按原文显示。
 - 工具注册只保存标题、摘要和快捷键名称的键。AppKit 菜单及浮层在显示时读取当前语言。避免在工具初始化时缓存译文，也不要用翻译后的名称作为工具或偏好的标识。
-- 新增语言时更新 `AppLanguage` 的匹配规则、语言自称和资源目录，并同步 `Package.swift`、打包与面板检查脚本里的语言声明。补充 [LocalizationTests](Tests/NoonAppTests/LocalizationTests.swift) 和界面回归，核对语言切换、快捷键以及长文本布局。
+- 新增语言时更新 `AppLanguage` 的匹配规则、语言显示名称和资源目录，并同步 `Package.swift`、打包与面板检查脚本里的语言声明。补充 [LocalizationTests](Tests/NoonAppTests/LocalizationTests.swift) 和界面回归，核对语言切换、快捷键以及长文本布局。
 
 ## 验证
 
