@@ -86,17 +86,15 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         func clickSetting(_ x: CGFloat, _ y: CGFloat) {
             click(settings, x: x, fromTop: y)
         }
-        try await settle()
-        try await check(settings, name: "settings", top: settingsTop)
-        guard root.settingsController?.session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
-        guard let session = root.settingsController?.session else { throw CheckFailed.navigation }
+        guard let session = root.settingsController?.session,
+              session.selection == .general else { throw CheckFailed.navigation }
         let preferences = root.preferences
         let systemLanguage = preferences.systemLanguage
         let originalFrame = settings.frame
         let registration = fixture.keys.actions.keys.first
-        clickSetting(85, 112)
+        guard preferences.languageOverride == nil else { throw CheckFailed.language }
+        // Let the first macOS window-opening animation finish before measuring the edges.
         try await settle()
-        guard session.selection == .general, preferences.languageOverride == nil else { throw CheckFailed.language }
         try await check(settings, name: "general", top: settingsTop)
         clickSetting(405, 241)
         try await settle()
@@ -135,6 +133,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         clickSetting(85, 264)
         try await settle()
         guard session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
+        try await check(settings, name: "settings", top: settingsTop)
         clickSetting(686, 252)
         try await settle()
         guard !root.tools.isEnabled(.listeningModes), fixture.keys.actions.isEmpty else { throw CheckFailed.toggle }
@@ -147,8 +146,10 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         clickSettings()
         try await settle()
         guard settings.isVisible, root.settingsController?.window === settings,
-              !controller.isVisible, root.tools.isEmpty else { throw CheckFailed.navigation }
-        guard root.settingsController?.session.selection == .catalog else { throw CheckFailed.navigation }
+              !controller.isVisible, root.tools.isEmpty, session.selection == .general else { throw CheckFailed.navigation }
+        clickSetting(85, 149)
+        try await settle()
+        guard session.selection == .catalog else { throw CheckFailed.navigation }
         try await check(settings, name: "catalog", top: settingsTop)
         clickSetting(654, 160)
         try await settle()
@@ -200,7 +201,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try command(",", key: kVK_ANSI_Comma, in: panel)
         try await settle()
         guard !controller.isVisible, settings.isVisible, settings.isKeyWindow,
-              root.settingsController?.window === settings else { throw CheckFailed.settingsKey }
+              root.settingsController?.window === settings, session.selection == .shortcuts else { throw CheckFailed.settingsKey }
         clickSetting(638, 158)
         try await settle()
         guard tool.shortcuts.recording else { throw CheckFailed.recording }
@@ -209,6 +210,21 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard !tool.shortcuts.recording, fixture.keys.actions.count == 1, !settings.isVisible,
               tool.shortcuts.saved == .defaultToggle else { throw CheckFailed.closeKey }
         print("PASS focus, Command-comma and Command-W")
+        clickMenuBar()
+        try await settle()
+        guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
+        try command(",", key: kVK_ANSI_Comma, in: panel)
+        try await settle()
+        guard !controller.isVisible, settings.isVisible, session.selection == .general,
+              root.settingsController?.window === settings else { throw CheckFailed.settingsKey }
+        clickMenuBar()
+        try await settle()
+        click(panel, x: 280, fromTop: 34)
+        try await settle()
+        guard !controller.isVisible, settings.isVisible, session.selection == .shortcuts,
+              root.settingsController?.window === settings else { throw CheckFailed.navigation }
+        print("PASS Command-comma reopens General and the keycap targets Shortcuts in the open window")
+        settings.performClose(nil)
         clickMenuBar()
         try await settle()
         guard controller.isVisible, !settings.isVisible else { throw CheckFailed.navigation }
@@ -274,7 +290,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await check(panel, name: "disconnected-light", top: top)
         clickSettings()
         try await settle()
-        guard settings.isVisible, !controller.isVisible else { throw CheckFailed.reopen }
+        guard settings.isVisible, !controller.isVisible, session.selection == .general else { throw CheckFailed.reopen }
         settings.performClose(nil)
         clickMenuBar()
         try await settle()

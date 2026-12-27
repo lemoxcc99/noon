@@ -9,7 +9,7 @@ final class PanelSession {
     let tools: ToolRuntime
     @ObservationIgnored var onResize: ((CGFloat) -> Void)?
     @ObservationIgnored var onClose: (() -> Void)?
-    @ObservationIgnored var onSettings: ((SettingsDestination) -> Void)?
+    @ObservationIgnored var onSettings: ((SettingsDestination?) -> Void)?
     @ObservationIgnored var onQuit: (() -> Void)?
 
     init(tools: ToolRuntime) { self.tools = tools }

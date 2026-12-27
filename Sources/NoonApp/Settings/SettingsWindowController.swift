@@ -91,7 +91,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        session.cancelRecording()
+        // Reset on close so minimizing or refocusing keeps the current page.
+        session.select(.general)
         if let keyMonitor {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil

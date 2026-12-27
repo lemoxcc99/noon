@@ -115,9 +115,7 @@ struct WorkbenchView: View {
             .foregroundStyle(NoonPalette.mute)
             .padding(.leading, 6)
             Spacer()
-            Button {
-                session.onSettings?(session.current.map { .tool($0.id) } ?? .catalog)
-            } label: {
+            Button { session.onSettings?(nil) } label: {
                 footerLabel(localized("Settings"), symbol: "gearshape")
             }
             .help(localized("Settings") + " (⌘,)")
