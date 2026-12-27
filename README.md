@@ -1,50 +1,98 @@
-# Noon
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/noon-dark.png">
+    <img src="docs/assets/readme/noon-light.png" width="376" alt="Noon">
+  </picture>
+</h1>
 
-Noon 是一款原生 macOS 菜单栏工具箱。第一个工具「聆听模式」让你在当前应用中按 **⌃⇧N**（Control + Shift + N），在蓝牙耳机的降噪和通透之间切换。
+<p align="center">
+  <strong>A native menu bar toolkit for macOS.</strong><br>
+  Switch between Noise Cancellation and Transparency without leaving your app.
+</p>
 
-## 使用
+<p align="center">
+  <a href="https://github.com/lemoxcc99/noon/releases/latest"><strong>Download for Mac</strong></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#listening-modes">Listening Modes</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-1. 连接耳机并将它设为 Mac 的声音输出。
-2. 点按 Noon 菜单栏图标，选择「降噪」或「通透」。高亮立即跟随点击，系统确认后出现对勾。
-3. 按 **⌃⇧N** 切换模式。从关闭或自适应模式开始时，第一次切到降噪。
-4. 要更改、移除或恢复快捷键，点面板上的键帽，或打开「设置 → 快捷键」。如果默认组合已被占用，请改录其他按键。
+<p align="center">
+  <img src="docs/assets/readme/en/noise-cancellation.png" width="338" alt="Noon in dark mode with Noise Cancellation selected">
+  &nbsp;
+  <img src="docs/assets/readme/en/transparency.png" width="338" alt="Noon in light mode with Transparency selected">
+</p>
 
-未连接时，面板和快捷键都会提示先连接耳机。可在「设置 → 工具管理」中停用工具，释放按键并保留偏好。要完全退出 Noon，点面板底部的「退出」。
+<p align="center">
+  <kbd>⌃ Control</kbd> + <kbd>⇧ Shift</kbd> + <kbd>N</kbd>
+</p>
 
-## 界面语言
+## Install
 
-打开「设置 → 通用 → 界面语言」，选择「跟随系统」「简体中文」或「English」。切换后菜单、设置和快捷键提示立即更新，重启后保留选择。默认跟随系统，只影响 Noon。
+You’ll need an **Apple silicon Mac running macOS 15 or later** and compatible Bluetooth headphones.
 
-## 兼容性
+1. Download the `-arm64.dmg` file from the [latest release](https://github.com/lemoxcc99/noon/releases/latest).
+2. Open the disk image, drag **Noon** into **Applications**, then launch it. Look for the Noon icon in the menu bar.
+3. Connect your headphones and select them as your Mac’s sound output. Press **⌃⇧N** to switch modes.
 
-- Apple Silicon Mac，macOS 15 或更高版本。界面支持简体中文和英语。
-- 快捷键切换需要当前蓝牙音频输出向 macOS 提供降噪与通透两种模式，并允许写入。仅靠耳机自身的降噪功能无法确定兼容性。
-- Noon 通过 Core Audio 读取驱动属性。此接口的聆听模式属性可能随系统、驱动或固件变化。遇到不支持或只读的设备，Noon 会提示原因。
+Noon uses an ad hoc signature. Apple hasn’t notarized the app. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445) or [build from source](#build-from-source).
 
-## 从源码运行
+## Listening Modes
 
-需要 Swift 6 工具链和 macOS 15 或更高版本的 SDK。项目使用 Swift Package Manager 和系统框架，无需安装第三方包。在项目根目录运行以下命令。
+If you have noise cancellation on when someone stops by your desk, press **⌃⇧N** to hear them. Press it again to go back to noise cancellation. Noon briefly shows the new mode while your current app keeps keyboard focus.
+
+- **Choose a specific mode.** Click the Noon icon and select a mode. A checkmark appears once macOS confirms the change. You can also right-click the icon to choose a mode directly.
+- **From Off or Adaptive**, the first press turns on Noise Cancellation. After that, the shortcut alternates between Noise Cancellation and Transparency.
+- **Change the shortcut.** Click the keycaps in the panel or open **Settings → Shortcuts**. Record a combination that includes Control or Command. Press Esc to cancel or Delete to clear it. **Restore Default** brings back ⌃⇧N.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/en/settings-dark.png">
+    <img src="docs/assets/readme/en/settings-light.png" width="696" alt="Listening Modes settings with the tool enabled and Control Shift N assigned">
+  </picture>
+</p>
+
+In **Settings → Manage Tools**, turning off Listening Modes releases the shortcut and stops monitoring the audio output. Noon remembers your shortcut for next time. To quit the app entirely, click **Quit** in the panel.
+
+Choose **Follow System**, **Simplified Chinese**, or **English** in **Settings → General → App Language**. Changes take effect immediately in Noon and persist after restart.
+
+## Will my headphones work?
+
+Noon uses Core Audio to control the current Bluetooth output. The shortcut works when macOS can read the active mode and switch to both Noise Cancellation and Transparency. Some headphones only let you change modes on the device or in a companion app. Support can vary with macOS, the driver, and the headphone firmware.
+
+| What you see | What to check |
+| --- | --- |
+| A prompt to connect headphones | Connect your headphones, then select them as the sound output in Control Center. |
+| A read-only or unsupported mode | Try changing modes in macOS. If the driver doesn’t expose the controls to Noon, use the headphone controls. |
+| An unavailable shortcut | Pick a different combination in **Settings → Shortcuts**. |
+
+If you [report a compatibility issue](https://github.com/lemoxcc99/noon/issues), include the headphone model, macOS version, and the message Noon displayed. Omit serial numbers and personal device names.
+
+## Privacy
+
+Noon runs locally. It reads the output device’s name, capabilities, and listening mode. It doesn’t record microphone audio, connect devices, or change your sound output. Noon registers your shortcut with macOS. The shortcut recorder only listens for keys while you’re recording a new combination in Settings.
+
+Your preferences stay on your Mac. Noon works without an account, makes no network requests, and collects no usage data.
+
+## Build from source
+
+Use a Swift 6 toolchain and the macOS 15 SDK or later. Noon uses Swift Package Manager and Apple frameworks, with no third-party packages.
 
 ```sh
+git clone https://github.com/lemoxcc99/noon.git
+cd noon
 swift test
 ./Scripts/bundle-app.sh
 open "build/Noon Dev.app"
 ```
 
-开发包默认使用本机临时签名。运行 `./Scripts/bundle-app.sh --release` 会生成独立使用偏好设置的 `build/Noon.app`。构建脚本不会上传或公证应用。两份应用同时运行时可能争用同一快捷键。
+You can also [download the source ZIP](https://github.com/lemoxcc99/noon/archive/refs/heads/main.zip), extract it, and run the last three commands from the extracted folder.
 
-## 隐私
+Run `./Scripts/bundle-app.sh --release` to build `build/Noon.app`. The two apps keep separate preferences. Quit one before running the other so they don’t compete for the same shortcut. See the [contributing guide (in Chinese)](CONTRIBUTING.md) for the project layout and desktop tests.
 
-Noon 在本机读取音频输出名称、设备能力和当前模式。它不会采集麦克风音频、自动连接耳机或替你切换系统输出。工具开关与快捷键保存在本机。全局快捷键通过系统注册，录制新组合时只处理设置窗口内的按键。当前版本没有联网服务或使用统计。
+## Credits and license
 
-## 开发与参考
+[Vorssaint](https://github.com/vorssaint/vorssaint-utils) inspired Noon’s tool registration and menu bar interactions. The [pods-control Core Audio notes](https://github.com/raulgg/pods-control/blob/7c413b6436b6359a4d8156271905338a949545b3/docs/adr/0001-route-aware-listening-mode-control.md) informed the listening mode implementation.
 
-[开发说明](CONTRIBUTING.md) 包含工程结构、桌面回归检查和真机测试的注意事项。
-
-工具注册与菜单栏交互参考了 [Vorssaint](https://github.com/vorssaint/vorssaint-utils)。聆听模式属性的处理参考了 [pods-control 的 Core Audio 记录](https://github.com/raulgg/pods-control/blob/7c413b6436b6359a4d8156271905338a949545b3/docs/adr/0001-route-aware-listening-mode-control.md)。
-
-## 许可
-
-Noon 的源代码采用 [GNU 通用公共许可证第 3 版或任何后续版本](LICENSE)（`GPL-3.0-or-later`）。你可以选择遵循第 3 版或自由软件基金会发布的任何后续版本。
-
-上述代码许可不授予 Noon 名称和标志的商标使用权。
+Noon’s source code is licensed under the [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`). This license grants no trademark rights to the Noon name or logo.
