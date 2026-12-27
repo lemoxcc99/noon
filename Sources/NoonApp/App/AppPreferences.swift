@@ -31,12 +31,18 @@ enum AppLanguage: String, CaseIterable, Sendable {
     private static let translations: [Self: Bundle] = {
         var result: [Self: Bundle] = [:]
         for language in allCases where language != .english {
-            if let url = Bundle.module.url(forResource: language.rawValue, withExtension: "lproj") {
-                result[language] = Bundle(url: url)
-            }
+            result[language] = language.translationBundle(in: .noonResources)
         }
         return result
     }()
+
+    func translationBundle(in resources: Bundle) -> Bundle? {
+        // Native SwiftPM emits zh-hans.lproj while Swift Build preserves zh-Hans.lproj.
+        guard let name = resources.localizations.first(where: {
+            $0.caseInsensitiveCompare(rawValue) == .orderedSame
+        }), let url = resources.url(forResource: name, withExtension: "lproj") else { return nil }
+        return Bundle(url: url)
+    }
 
     func callAsFunction(_ key: String) -> String {
         Self.translations[self]?.localizedString(forKey: key, value: key, table: nil) ?? key

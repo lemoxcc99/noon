@@ -8,6 +8,21 @@ import Testing
 
 @MainActor
 struct LocalizationTests {
+    @Test("Resolve Chinese resources in both SwiftPM directory layouts",
+          arguments: ["zh-Hans", "zh-hans"])
+    func languageDirectory(_ name: String) throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent("Noon-\(UUID().uuidString).bundle")
+        let directory = root.appendingPathComponent("\(name).lproj")
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        try Data(#""General" = "通用";"#.utf8).write(to: directory.appendingPathComponent("Localizable.strings"))
+
+        let resources = try #require(Bundle(url: root))
+        let chinese = try #require(AppLanguage.simplifiedChinese.translationBundle(in: resources))
+        #expect(chinese.localizedString(forKey: "General", value: nil, table: nil) == "通用")
+    }
+
     @Test("The Chinese language option and system hint use the current app language")
     func languageNames() {
         #expect(AppLanguage.simplifiedChinese.displayName(in: .english) == "Simplified Chinese")

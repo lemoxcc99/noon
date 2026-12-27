@@ -91,7 +91,7 @@ final class StatusItemController: NSObject {
             }
         }
 
-        if let moduleDir = Bundle.module.url(forResource: "MenuBar", withExtension: nil),
+        if let moduleDir = Bundle.noonResources.url(forResource: "MenuBar", withExtension: nil),
            let image = loadTemplateIcon(from: moduleDir, filenames: filenames, targetSize: targetSize) {
             return image
         }
