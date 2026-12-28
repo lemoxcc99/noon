@@ -61,7 +61,10 @@ jobs:
 
       - name: Build and verify Apple Silicon disk image
         id: package
-        run: python3 Scripts/release.py build "$TAG"
+        run: |
+          python3 -m venv "$RUNNER_TEMP/noon-dmg"
+          "$RUNNER_TEMP/noon-dmg/bin/python" -m pip install --require-hashes --only-binary=:all: -r Scripts/dmg-requirements.txt
+          "$RUNNER_TEMP/noon-dmg/bin/python" Scripts/release.py build "$TAG"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -71,9 +71,13 @@ git push origin refs/tags/v0.1.1
 
 在 GitHub 的 **Actions → Release Noon → Run workflow** 输入版本标签即可演练。手动运行只生成保留 3 天的构建产物，不会创建 Git 标签或 Release。
 
-在本机也可以从仓库根目录运行以下命令。需要 Python 3 和 macOS 开发工具，产物位于 `dist/`。
+在本机也可以从仓库根目录运行以下命令。需要 Python 3.9 或更高版本和 macOS 开发工具。打包依赖装在独立虚拟环境中，产物位于 `dist/`。
 
 ```sh
 python3 -B -m unittest discover -s Tests/Release
-python3 Scripts/release.py build v0.1.1-beta.1
+python3 -m venv .build/noon-dmg
+.build/noon-dmg/bin/python -m pip install --require-hashes --only-binary=:all: -r Scripts/dmg-requirements.txt
+.build/noon-dmg/bin/python Scripts/release.py build v0.1.1-beta.1
 ```
+
+安装窗口由 `dmgbuild` 直接写入磁盘映像，CI 无需控制 Finder。调整布局时，同时检查 [背景生成脚本](Scripts/InstallerBackground.swift) 绘制的普通和 Retina 背景，以及 [image_settings](Scripts/release.py) 中以点为单位的窗口尺寸和图标位置。挂载成品后应只看到左侧的 Noon 和右侧的「应用程序」快捷方式，许可证位于 `Noon.app/Contents/Resources/LICENSE.txt`。

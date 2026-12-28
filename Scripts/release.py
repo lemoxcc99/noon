@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import plistlib
 import re
-import shutil
 import subprocess
 import tempfile
 
@@ -33,6 +32,45 @@ def run(*args, **options):
     subprocess.run(args, check=True, **options)
 
 
+def image_settings():
+    # Finder uses points. Keep these in sync with InstallerBackground.swift.
+    return {
+        "format": "UDZO",
+        "compression_level": 9,
+        "files": ["build/Noon.app"],
+        "symlinks": {"Applications": "/Applications"},
+        "window_rect": ((180, 150), (540, 338)),
+        "icon_locations": {"Noon.app": (135, 185), "Applications": (405, 185)},
+        "icon_size": 120,
+        "text_size": 13,
+    }
+
+
+def verify_layout(mount):
+    from ds_store import DSStore
+
+    settings = image_settings()
+    visible = {item.name for item in mount.iterdir() if not item.name.startswith(".")}
+    if visible != set(settings["icon_locations"]) or os.readlink(mount / "Applications") != "/Applications":
+        raise RuntimeError("Expected only Noon and an Applications shortcut")
+    with DSStore.open(str(mount / ".DS_Store"), "r") as store:
+        window = store["."]["bwsp"]
+        icons = store["."]["icvp"]
+        bounds = tuple(map(int, re.findall(r"\d+", window["WindowBounds"])))
+        if bounds[-2:] != settings["window_rect"][1] or window["ShowToolbar"] or window["ShowSidebar"]:
+            raise RuntimeError("Unexpected Finder window size or chrome")
+        if store["."]["icvl"] != (b"type", b"icnv") or icons["arrangeBy"] != "none":
+            raise RuntimeError("Expected manually positioned icons")
+        if icons["iconSize"] != settings["icon_size"] or icons["textSize"] != settings["text_size"]:
+            raise RuntimeError("Unexpected icon or label size")
+        if (icons["backgroundType"] != 2 or not icons.get("backgroundImageAlias")
+                or not (mount / ".background.tiff").is_file()):
+            raise RuntimeError("Missing Finder background")
+        for name, location in settings["icon_locations"].items():
+            if store[name]["Iloc"] != location:
+                raise RuntimeError(f"Wrong icon position for {name}")
+
+
 def verify_image(dmg, short_version, build_number, mount):
     run("hdiutil", "verify", dmg)
     run("hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, dmg)
@@ -40,9 +78,8 @@ def verify_image(dmg, short_version, build_number, mount):
         app = mount / "Noon.app"
         run("codesign", "--verify", "--deep", "--strict", app)
         run("diff", "-qr", "build/Noon.app", app)
-        run("cmp", "LICENSE", mount / "LICENSE.txt")
-        if os.readlink(mount / "Applications") != "/Applications":
-            raise RuntimeError("Missing Applications shortcut")
+        run("cmp", "LICENSE", app / "Contents/Resources/LICENSE.txt")
+        verify_layout(mount)
         with (app / "Contents/Info.plist").open("rb") as file:
             plist = plistlib.load(file)
         if (plist["CFBundleIdentifier"], plist["CFBundleShortVersionString"], plist["CFBundleVersion"]) != (
@@ -58,6 +95,9 @@ def verify_image(dmg, short_version, build_number, mount):
 
 def build(tag):
     short_version = version(tag).split("-")[0]
+    # Keep the Linux publishing job independent of macOS packaging tools.
+    from dmgbuild import build_dmg
+
     # Build 1 was released manually. Keep a distinct build number for each new run.
     build_number = str(int(os.environ.get("GITHUB_RUN_NUMBER", "1")) + 1)
     run("./Scripts/bundle-app.sh", "--release", env=dict(
@@ -66,14 +106,11 @@ def build(tag):
     dmg = image_path(tag)
     dmg.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dmg.parent.resolve()) as work:
-        stage = Path(work) / "stage"
-        stage.mkdir()
-        run("ditto", "--noqtn", "--noextattr", "build/Noon.app", stage / "Noon.app")
-        shutil.copyfile("LICENSE", stage / "LICENSE.txt")
-        (stage / "Applications").symlink_to("/Applications")
         image = Path(work) / dmg.name
-        run("hdiutil", "create", "-volname", f"Noon {version(tag)}", "-srcfolder", stage,
-            "-fs", "HFS+", "-format", "UDZO", "-imagekey", "zlib-level=9", image)
+        run("swift", "Scripts/InstallerBackground.swift", work)
+        # dmgbuild combines background.png and background@2x.png into a single Retina TIFF.
+        settings = dict(image_settings(), background=str(Path(work) / "background.png"))
+        build_dmg(str(image), f"Noon {version(tag)}", settings=settings)
         mount = Path(work) / "mount"
         mount.mkdir()
         verify_image(image, short_version, build_number, mount)
@@ -112,7 +149,7 @@ def release_notes(repo, tag):
 
 需要 Apple Silicon Mac 和 macOS 15 或更高版本。
 
-下载 [{name}]({url})，打开磁盘映像，将 Noon 拖入「应用程序」。更新前请先退出正在运行的 Noon。
+下载 [{name}]({url})，打开磁盘映像，将左侧的 Noon 拖到右侧的「应用程序」文件夹，再从「应用程序」启动。更新前请先退出正在运行的 Noon。
 
 此版本使用临时签名，未经 Apple 公证。macOS 可能阻止打开下载的应用。也可按 [README](https://github.com/{repo}/blob/{tag}/README.md) 从源码构建。
 """

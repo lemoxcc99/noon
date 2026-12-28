@@ -33,7 +33,7 @@
 You’ll need an **Apple silicon Mac running macOS 15 or later** and compatible Bluetooth headphones.
 
 1. Download the `-arm64.dmg` file from the [latest release](https://github.com/lemoxcc99/noon/releases/latest).
-2. Open the disk image, drag **Noon** into **Applications**, then launch it. Look for the Noon icon in the menu bar.
+2. Open the disk image and drag **Noon** into **Applications**. Eject the disk image, then open **Noon** from **Applications**. Look for its icon in the menu bar.
 3. Connect your headphones and select them as your Mac’s sound output. Press **⌃⇧N** to switch modes.
 
 Noon uses an ad hoc signature. Apple hasn’t notarized the app. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445) or [build from source](#build-from-source).

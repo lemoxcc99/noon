@@ -8,6 +8,20 @@ from Scripts import release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_install_window(self):
+        settings = release.image_settings()
+        self.assertEqual(settings["files"], ["build/Noon.app"])
+        self.assertEqual(settings["symlinks"], {"Applications": "/Applications"})
+        width, height = settings["window_rect"][1]
+        icon = settings["icon_size"]
+        app, target = (settings["icon_locations"][key] for key in ("Noon.app", "Applications"))
+        self.assertGreaterEqual(icon, 100)
+        self.assertEqual(app[1], target[1])
+        self.assertEqual(app[0] + target[0], width)
+        self.assertLess(app[0] + icon, target[0])
+        self.assertGreaterEqual(app[0], icon / 2)
+        self.assertGreaterEqual(height - app[1], icon / 2 + 24)
+
     def test_versions(self):
         self.assertEqual(release.version("v1.2.3"), "1.2.3")
         for stage in ["alpha", "beta", "rc"]:

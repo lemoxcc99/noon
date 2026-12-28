@@ -101,6 +101,7 @@ if [[ ! -d "$RESOURCE_BUNDLE" ]]; then
     exit 1
 fi
 cp -R "$RESOURCE_BUNDLE" "${APP_BUNDLE}/Contents/Resources/"
+cp LICENSE "${APP_BUNDLE}/Contents/Resources/LICENSE.txt"
 
 SOURCE_ICON="${REPO_ROOT}/assets/brand/noon/noon.png"
 ICON_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/noon-iconset.XXXXXX")"
