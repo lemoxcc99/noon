@@ -11,6 +11,7 @@ enum ToolArtwork {
 struct ToolBanner: View {
     @Environment(\.noonLanguage) private var localized
     let entry: ToolRegistration
+    var compact = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -19,7 +20,7 @@ struct ToolBanner: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(localized(entry.titleKey))
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.system(size: compact ? 23 : 26, weight: .semibold))
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
                     Text(localized(entry.summaryKey))
@@ -32,7 +33,7 @@ struct ToolBanner: View {
                 Spacer(minLength: 0)
                 Image(systemName: entry.symbol)
                     .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 55, weight: .medium))
+                    .font(.system(size: compact ? 44 : 55, weight: .medium))
                     .foregroundStyle(scheme == .dark ? .white : Color(red: 0.12, green: 0.19, blue: 0.38))
                     .shadow(color: (entry.artwork == .sunrise ? Color.orange : .blue).opacity(0.16), radius: 12, y: 3)
                     .frame(width: proxy.size.width * 0.41)
@@ -40,7 +41,7 @@ struct ToolBanner: View {
             }
             .frame(maxHeight: .infinity)
         }
-        .frame(height: 148)
+        .frame(height: compact ? 104 : 148)
         .background {
             ZStack {
                 LinearGradient(

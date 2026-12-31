@@ -52,6 +52,7 @@ final class KeepAwakeTool {
     }
 
     private static let durationKey = ToolID.keepAwake.preferencePrefix + ".duration"
+    private static let launchKey = ToolID.keepAwake.preferencePrefix + ".startOnLaunch"
     private static let displayKey = ToolID.keepAwake.preferencePrefix + ".display"
     @ObservationIgnored var onFeedback: ((Feedback) -> Void)?
     let shortcuts: ShortcutBindings
@@ -64,6 +65,9 @@ final class KeepAwakeTool {
     private(set) var failed = false
     private(set) var panelVisible = false
     private(set) var keepDisplayOn: Bool
+    var startOnLaunch: Bool {
+        didSet { defaults.set(startOnLaunch, forKey: Self.launchKey) }
+    }
     var defaultDuration: AwakeDuration {
         didSet { defaults.set(defaultDuration.rawValue, forKey: Self.durationKey) }
     }
@@ -75,6 +79,7 @@ final class KeepAwakeTool {
          }) {
         self.defaults = defaults
         self.acquire = acquire
+        startOnLaunch = defaults.bool(forKey: Self.launchKey)
         keepDisplayOn = defaults.bool(forKey: Self.displayKey)
         defaultDuration = (defaults.object(forKey: Self.durationKey) as? Int)
             .flatMap(AwakeDuration.init(rawValue:)) ?? .hour
@@ -85,6 +90,12 @@ final class KeepAwakeTool {
     func start() {
         enabled = true
         shortcuts.start { [weak self] in self?.toggle(report: true) }
+    }
+
+    func applicationDidLaunch() {
+        guard enabled, startOnLaunch, !isEngaged else { return }
+        choose(defaultDuration)
+        if failed { onFeedback?(.failed) }
     }
 
     func setPanelVisible(_ visible: Bool) {

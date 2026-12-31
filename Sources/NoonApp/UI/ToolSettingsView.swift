@@ -188,9 +188,11 @@ struct ToolSettingsView: View {
     }
 
     private func toolDetail(_ entry: ToolRegistration) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ToolBanner(entry: entry)
-                .padding(.bottom, 24)
+        let content = tools.tool(entry.id)?.settingsContent
+        let compact = entry.artwork == .sunrise
+        return VStack(alignment: .leading, spacing: 0) {
+            ToolBanner(entry: entry, compact: compact)
+                .padding(.bottom, compact ? 16 : 24)
             VStack(spacing: 0) {
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 5) {
@@ -205,7 +207,7 @@ struct ToolSettingsView: View {
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 70)
-                if let content = tools.tool(entry.id)?.settingsContent {
+                if let content {
                     separator
                     content
                 }

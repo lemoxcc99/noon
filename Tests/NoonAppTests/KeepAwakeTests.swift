@@ -6,6 +6,58 @@ import Testing
 
 @MainActor
 struct KeepAwakeTests {
+    @Test("Opening the panel or re-enabling the tool never repeats the launch session")
+    func launchPreference() throws {
+        let fixture = ToolFixture()
+        defer { fixture.cleanup() }
+        var leases = 0
+        func launch() -> ToolRuntime {
+            let tools = ToolRuntime(defaults: fixture.defaults, catalog: [.keepAwake {
+                KeepAwakeTool(defaults: fixture.defaults, registry: fixture.keys) { display, seconds in
+                    #expect(display)
+                    #expect(seconds > 1790 && seconds <= 1800)
+                    leases += 1
+                    return NSObject()
+                }
+            }])
+            tools.applicationDidLaunch()
+            return tools
+        }
+        let first = launch()
+        let initial = try #require(first.keepAwake)
+        #expect(!initial.startOnLaunch && !initial.isEngaged)
+        initial.defaultDuration = .thirty
+        initial.setKeepDisplayOn(true)
+        initial.startOnLaunch = true
+        #expect(!initial.isEngaged)
+        first.shutdown()
+
+        let next = launch()
+        let active = try #require(next.keepAwake)
+        let session = try #require(active.session)
+        #expect(session.duration == .thirty)
+        next.setPanelVisible(true)
+        next.setPanelVisible(false)
+        #expect(active.session == session)
+        next.setEnabled(false, for: .keepAwake)
+        #expect(!active.isEngaged)
+        next.setEnabled(true, for: .keepAwake)
+        #expect(next.keepAwake?.startOnLaunch == true)
+        #expect(next.keepAwake?.isEngaged == false)
+        next.setEnabled(false, for: .keepAwake)
+        next.shutdown()
+
+        let disabled = launch()
+        #expect(disabled.keepAwake == nil)
+        disabled.setEnabled(true, for: .keepAwake)
+        disabled.keepAwake?.startOnLaunch = false
+        disabled.shutdown()
+        let last = launch()
+        #expect(last.keepAwake?.isEngaged == false)
+        #expect(leases == 1)
+        last.shutdown()
+    }
+
     @Test("A stale timeline sample cannot show an extra second after switching durations")
     func countdown() {
         let end = Date(timeIntervalSince1970: 10_000)

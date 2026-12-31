@@ -160,6 +160,8 @@ struct LocalizationTests {
                     "Keep Awake is off", "Keep Awake timer ended", "Stop Keeping Awake", "Running",
                     "Prevent idle sleep while you work.", "Default duration", "Default · %@",
                     "Used by the switch and shortcut.", "Keeping awake", "Until %@", "Until %@ tomorrow",
+                    "Keep awake when Noon starts",
+                    "Start once for the default duration when Noon opens.",
                     "End time", "Today", "Tomorrow", "Start", "Apply"] + errors.map(\.messageKey)
                     + AwakeDuration.allCases.map(\.titleKey)
         for key in keys {

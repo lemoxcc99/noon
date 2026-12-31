@@ -512,10 +512,26 @@ struct DesktopTests {
         tool.choose(.indefinite)
         try await settle()
         #expect(try assertions().count == 1)
+        tool.startOnLaunch = true
+        tool.defaultDuration = .fifteen
         tool.stop()
         try await settle()
         #expect(try assertions().isEmpty)
         #expect(registry.token == nil)
+
+        let nextLaunch = ToolRuntime(defaults: f.defaults, catalog: [.keepAwake {
+            KeepAwakeTool(defaults: f.defaults, registry: f.keys)
+        }])
+        defer { nextLaunch.shutdown() }
+        #expect(try assertions().isEmpty)
+        nextLaunch.applicationDidLaunch()
+        try await settle()
+        #expect(nextLaunch.keepAwake?.session?.duration == .fifteen)
+        #expect(try assertions().count == 1)
+        nextLaunch.setEnabled(false, for: .keepAwake)
+        nextLaunch.setEnabled(true, for: .keepAwake)
+        try await settle()
+        #expect(try assertions().isEmpty)
     }
 
     @Test("Production menu opens both tools, reads the real output and refreshes it on reopen")

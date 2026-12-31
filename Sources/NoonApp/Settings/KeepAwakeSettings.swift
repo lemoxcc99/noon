@@ -23,5 +23,17 @@ struct KeepAwakeSettings: View {
         .padding(.horizontal, 16)
         .frame(minHeight: 51)
         .help(localized("Used by the switch and shortcut."))
+
+        Rectangle().fill(NoonPalette.hairline).frame(height: 0.5).padding(.horizontal, 14)
+        Toggle(isOn: $tool.startOnLaunch) {
+            Text(localized("Keep awake when Noon starts"))
+                .font(.system(size: 13.5, weight: .medium))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 51)
+        .help(localized("Start once for the default duration when Noon opens."))
+        .accessibilityIdentifier("noon.keepAwake.startOnLaunch")
     }
 }

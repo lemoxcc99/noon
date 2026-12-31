@@ -223,12 +223,16 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         clickSetting(85, 301)
         try await settle()
         guard session.selection == .tool(.keepAwake) else { throw CheckFailed.navigation }
-        clickSetting(686, 252)
+        clickSetting(686, 200)
         try await settle()
         guard let awake = root.tools.keepAwake, !awake.isEngaged, fixture.keys.actions.count == 2
         else { throw CheckFailed.toggle }
         try await check(settings, name: "awake-settings", top: settingsTop)
-        try await choose(1, count: AwakeDuration.allCases.count, y: 313) { awake.defaultDuration == .thirty }
+        try await choose(1, count: AwakeDuration.allCases.count, y: 261) { awake.defaultDuration == .thirty }
+        clickSetting(686, 312)
+        try await settle()
+        guard awake.startOnLaunch, !awake.isEngaged else { throw CheckFailed.toggle }
+        try await check(settings, name: "awake-launch", top: settingsTop)
         clickSetting(85, 187)
         try await settle()
         guard session.selection == .shortcuts else { throw CheckFailed.navigation }
@@ -237,7 +241,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         fixture.keys.press(.defaultKeepAwake)
         guard awake.session?.duration == .thirty else { throw CheckFailed.toggle }
-        clickSetting(686, 252)
+        clickSetting(686, 200)
         try await settle()
         guard root.tools.keepAwake == nil, !awake.isEngaged, fixture.keys.actions.count == 1
         else { throw CheckFailed.toggle }

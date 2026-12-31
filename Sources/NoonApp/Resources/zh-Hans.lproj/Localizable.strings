@@ -111,3 +111,6 @@
 "Default duration" = "默认时长";
 "Used by the switch and shortcut." = "通过开关或快捷键开启时使用。";
 "Running" = "运行中";
+
+"Keep awake when Noon starts" = "启动 Noon 时保持唤醒";
+"Start once for the default duration when Noon opens." = "每次启动 Noon 时，按默认时长开启一次。";

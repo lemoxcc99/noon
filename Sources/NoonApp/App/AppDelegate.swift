@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSLocale.currentLocaleDidChangeNotification, object: nil
         )
 
+        root.tools.applicationDidLaunch()
         if ProcessInfo.processInfo.arguments.contains("--open-settings") {
             root.openSettings()
         } else if ProcessInfo.processInfo.arguments.contains("--open-panel") {

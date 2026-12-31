@@ -31,11 +31,13 @@ protocol NoonTool: AnyObject {
     func contextMenuItems(in language: AppLanguage) -> [NSMenuItem]
     func quickActions(openSettings: @escaping () -> Void) -> AnyView
     func start()
+    func applicationDidLaunch()
     func setPanelVisible(_ visible: Bool)
     func stop()
 }
 
 extension NoonTool {
+    func applicationDidLaunch() {}
     var isEngaged: Bool { false }
     var shortcutBindings: ShortcutBindings? { nil }
     var settingsContent: AnyView? { nil }
@@ -63,6 +65,11 @@ final class ToolRuntime {
         for entry in catalog where defaults.object(forKey: entry.id.preference) as? Bool ?? true {
             activate(entry)
         }
+    }
+
+    func applicationDidLaunch() {
+        // Activating tools later in Settings must not retrigger launch-only actions.
+        for tool in active.values { tool.applicationDidLaunch() }
     }
 
     func tool(_ id: ToolID) -> (any NoonTool)? { active[id] }
