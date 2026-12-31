@@ -13,6 +13,7 @@ extension ListeningModesTool {
 
 struct ListeningModesView: View {
     @Environment(\.noonLanguage) private var localized
+    @Environment(\.noonToolPickerVisible) private var hasPicker
     let tool: ListeningModesTool
     let showShortcuts: () -> Void
     private var status: ListeningStatus { tool.status }
@@ -43,9 +44,10 @@ struct ListeningModesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                ShortcutHint(bindings: tool.shortcuts, action: showShortcuts)
+                ShortcutHint(id: .listeningModes, labelKey: "Listening Modes Shortcut",
+                             bindings: tool.shortcuts, action: showShortcuts)
             }
-            .padding(.trailing, 29)
+            .padding(.trailing, hasPicker ? 0 : 29)
             .frame(minHeight: 36)
 
             if let device = status.device, status.issue == nil {
@@ -139,44 +141,5 @@ private struct ModeButtonStyle: ButtonStyle {
             }
             .opacity(enabled || selected ? (configuration.isPressed ? 0.75 : 1) : 0.45)
             .onHover { hovering = $0 }
-    }
-}
-
-private struct ShortcutHint: View {
-    @Environment(\.noonLanguage) private var localized
-    let bindings: ShortcutBindings
-    let action: () -> Void
-    @HoverState private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if bindings.failed {
-                    Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(NoonPalette.accentRed)
-                }
-                if let chord = bindings.saved {
-                    Keycaps(chord: chord, highlighted: hovering)
-                } else {
-                    Text(localized("Shortcut"))
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(NoonPalette.mute)
-                }
-            }
-            .frame(minHeight: 30)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .onHover { hovering = $0 }
-        .accessibilityIdentifier("noon.listeningModes.shortcuts")
-        .accessibilityLabel(localized("Listening Modes Shortcut"))
-        .accessibilityValue(bindings.saved?.label(in: localized) ?? "")
-        .accessibilityHint(helpText)
-        .help(helpText)
-    }
-
-    private var helpText: String {
-        bindings.failed ? localized("That shortcut is unavailable. Try another.") : localized("Change shortcut")
     }
 }

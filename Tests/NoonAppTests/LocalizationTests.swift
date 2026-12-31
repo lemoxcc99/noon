@@ -154,7 +154,14 @@ struct LocalizationTests {
                     "Run in the menu bar without a window.",
                     "Settings", "Noon Settings", "About Noon", "Hide Noon", "Hide Others", "Show All", "Quit Noon",
                     "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All",
-                    "Window", "Minimize", "Zoom", "Close"] + errors.map(\.messageKey)
+                    "Window", "Minimize", "Zoom", "Close",
+                    "Keep Awake", "Prevent idle sleep", "Keep Awake Shortcut", "Toggle Keep Awake",
+                    "Couldn’t apply Keep Awake. Try again.", "Keep display on while awake", "Until…",
+                    "Keep Awake is off", "Keep Awake timer ended", "Stop Keeping Awake", "Running",
+                    "Prevent idle sleep while you work.", "Default duration", "Default · %@",
+                    "Used by the switch and shortcut.", "Keeping awake", "Until %@", "Until %@ tomorrow",
+                    "End time", "Today", "Tomorrow", "Start", "Apply"] + errors.map(\.messageKey)
+                    + AwakeDuration.allCases.map(\.titleKey)
         for key in keys {
             #expect(AppLanguage.english(key) == key)
             #expect(AppLanguage.simplifiedChinese(key) != key)

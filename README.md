@@ -7,13 +7,14 @@
 
 <p align="center">
   <strong>A native menu bar toolkit for macOS.</strong><br>
-  Switch between Noise Cancellation and Transparency without leaving your app.
+  Switch listening modes or keep your Mac awake from the menu bar.
 </p>
 
 <p align="center">
   <a href="https://github.com/lemoxcc99/noon/releases/latest"><strong>Download for Mac</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#listening-modes">Listening Modes</a> ·
+  <a href="#keep-awake">Keep Awake</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
@@ -30,11 +31,11 @@
 
 ## Install
 
-You’ll need an **Apple silicon Mac running macOS 15 or later** and compatible Bluetooth headphones.
+You’ll need an **Apple silicon Mac running macOS 15 or later**. Listening Modes also requires compatible Bluetooth headphones.
 
 1. Download the `-arm64.dmg` file from the [latest release](https://github.com/lemoxcc99/noon/releases/latest).
 2. Open the disk image and drag **Noon** into **Applications**. Eject the disk image, then open **Noon** from **Applications**. Look for its icon in the menu bar.
-3. Connect your headphones and select them as your Mac’s sound output. Press **⌃⇧N** to switch modes.
+3. For Listening Modes, select your headphones as your Mac’s sound output. Press **⌃⇧N** to switch modes.
 
 Noon uses an ad hoc signature. Apple hasn’t notarized the app. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445) or [build from source](#build-from-source).
 
@@ -54,6 +55,14 @@ If you have noise cancellation on when someone stops by your desk, press **⌃�
 </p>
 
 In **Settings → Manage Tools**, turning off Listening Modes releases the shortcut and stops monitoring the audio output. Noon remembers your shortcut for next time. To quit the app entirely, click **Quit** in the panel.
+
+## Keep Awake
+
+In the [source build](#build-from-source), press **⌃⇧K** to keep your Mac awake for an hour. Press it again to stop. Change the default duration and shortcut in **Settings → Keep Awake**.
+
+Click **Keep Awake** in the panel and pick a duration to start immediately. Choose **∞** to keep going until you stop, or **Until…** to set an end time. The timer keeps running when you close the panel or switch tools with **Control + Tab**. A green dot marks the active session.
+
+The display can turn off unless you enable **Keep display on while awake**. Noon releases its temporary sleep request when the timer ends, you disable the tool, or you quit. Closing the lid or manually putting the Mac to sleep still works as usual.
 
 ## General settings
 

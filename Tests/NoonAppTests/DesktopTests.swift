@@ -73,6 +73,7 @@ struct DesktopTests {
     func modeFeedback() async throws {
         _ = NSApplication.shared
         let fixture = ToolFixture()
+        fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
         let root = CompositionRoot(defaults: fixture.defaults) {
             ListeningModesTool(hardware: fixture.headphones, shortcuts: fixture.bindings(), observation: nil)
         }
@@ -127,6 +128,7 @@ struct DesktopTests {
     func panelFlow() async throws {
         _ = NSApplication.shared
         let fixture = ToolFixture()
+        fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
         let root = CompositionRoot(defaults: fixture.defaults, listeningModesFactory: fixture.makeTool)
         let tools = root.tools
         let localized = root.preferences.language
@@ -286,6 +288,7 @@ struct DesktopTests {
     func generalSettings() async throws {
         _ = NSApplication.shared
         let fixture = ToolFixture()
+        fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
         let loginItem = TestLoginItem()
         let root = CompositionRoot(
             defaults: fixture.defaults, loginItem: loginItem, listeningModesFactory: fixture.makeTool
@@ -397,12 +400,20 @@ struct DesktopTests {
         #expect(panel.frame.height == 153)
         #expect(tools.listeningModes?.output == nil)
         #expect(panel.frame.maxY == top)
+        try sendKey(kVK_Tab, flags: .control, in: panel)
+        #expect(controller.session.current?.id == extras[1].id)
+        try sendKey(kVK_Tab, flags: [.control, .shift], in: panel)
+        #expect(controller.session.current?.id == extras[0].id)
         let last = try #require(extras.last)
         controller.session.select(last.id)
         try await settle()
         #expect(!first.visible)
         #expect(controller.session.current?.id == last.id)
         try snapshot(panel, name: "catalog-picker-end")
+        try sendKey(kVK_Tab, flags: .control, in: panel)
+        #expect(controller.session.current?.id == .listeningModes)
+        try sendKey(kVK_Tab, flags: [.control, .shift], in: panel)
+        #expect(controller.session.current?.id == last.id)
         tools.setEnabled(false, for: last.id)
         try await settle()
         #expect(controller.session.current?.id == .listeningModes)
@@ -449,7 +460,65 @@ struct DesktopTests {
         #expect(fixture.keys.actions.count == 1)
     }
 
-    @Test("Production menu opens only Listening Modes, reads the real output and refreshes it on reopen")
+    @Test("macOS records only the requested power assertions and releases them on expiry and unload")
+    func idleSleep() async throws {
+        _ = NSApplication.shared
+        let f = ToolFixture()
+        let registry = TrackedHotKeys()
+        let tool = KeepAwakeTool(defaults: f.defaults, registry: registry)
+        defer {
+            tool.stop()
+            f.cleanup()
+        }
+        func assertions() throws -> [String] {
+            let command = Process()
+            command.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+            command.arguments = ["-g", "assertions"]
+            let output = Pipe()
+            command.standardOutput = output
+            try command.run()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            command.waitUntilExit()
+            #expect(command.terminationStatus == 0)
+            let pid = ProcessInfo.processInfo.processIdentifier
+            return String(decoding: data, as: UTF8.self).components(separatedBy: "\n")
+                .filter { $0.contains("pid \(pid)(") && $0.contains("Noon Keep Awake") }
+        }
+        tool.start()
+        #expect(try assertions().isEmpty)
+        #expect(tool.shortcuts.saved == .defaultKeepAwake)
+        if tool.shortcuts.failed {
+            tool.shortcuts.bind(KeyChord(keyCode: UInt32(kVK_ANSI_K), modifiers: KeyChord.modifierMask))
+        }
+        let token = try #require(registry.token)
+        print("NOON: Keep Awake Carbon shortcut", tool.shortcuts.saved?.label(in: .english) ?? "")
+        try dispatch(kEventHotKeyPressed, token: token)
+        try dispatch(kEventHotKeyReleased, token: token)
+        try await settle()
+        let system = try assertions()
+        #expect(system.count == 1 && system.first?.contains("PreventUserIdleSystemSleep") == true)
+        tool.setKeepDisplayOn(true)
+        try await settle()
+        let both = try assertions()
+        #expect(both.count == 2)
+        #expect(both.contains { $0.contains("PreventUserIdleDisplaySleep") })
+        tool.setKeepDisplayOn(false)
+        try await settle()
+        #expect(try assertions().count == 1)
+        tool.activate(until: Date().addingTimeInterval(1.2))
+        try await Task.sleep(for: .milliseconds(1550))
+        #expect(try assertions().isEmpty)
+        #expect(!tool.isEngaged)
+        tool.choose(.indefinite)
+        try await settle()
+        #expect(try assertions().count == 1)
+        tool.stop()
+        try await settle()
+        #expect(try assertions().isEmpty)
+        #expect(registry.token == nil)
+    }
+
+    @Test("Production menu opens both tools, reads the real output and refreshes it on reopen")
     func productionPanel() async throws {
         _ = NSApplication.shared
         let fixture = ToolFixture()
@@ -463,7 +532,7 @@ struct DesktopTests {
         let statusButton = try #require(root.statusItemController.button)
         let action = try #require(statusButton.action)
         #expect(statusButton.sendAction(action, to: statusButton.target))
-        #expect(root.tools.catalog.map(\.id) == [.listeningModes])
+        #expect(root.tools.catalog.map(\.id) == [.listeningModes, .keepAwake])
         try await settle()
         let visiblePanel = NSApp.windows.compactMap { $0 as? WorkbenchPanel }.first(where: \.isVisible)
         let panel = try #require(visiblePanel)
@@ -494,6 +563,7 @@ struct DesktopTests {
         _ = NSApplication.shared
         let initialMenu = NSApp.mainMenu
         let fixture = ToolFixture()
+        fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
         let chord = KeyChord(keyCode: UInt32(kVK_ANSI_K), modifiers: KeyChord.modifierMask)
         let preferences = fixture.bindings()
         preferences.start {}
@@ -541,7 +611,7 @@ struct DesktopTests {
         let bindings = ShortcutBindings(defaults: fixture.defaults, registry: registry)
         let tool = ListeningModesTool(hardware: fixture.headphones, shortcuts: bindings, observation: nil)
         let localized = AppLanguage.matching(Locale.preferredLanguages)
-        let hud = ListeningHUD()
+        let hud = ToolHUD()
         tool.onResult = { _, result in hud.show(result, language: localized) }
         tool.start()
         defer {

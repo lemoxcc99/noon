@@ -5,6 +5,7 @@ import SwiftUI
 enum ToolArtwork {
     case symbol
     case soundWave
+    case sunrise
 }
 
 struct ToolBanner: View {
@@ -33,7 +34,7 @@ struct ToolBanner: View {
                     .symbolRenderingMode(.hierarchical)
                     .font(.system(size: 55, weight: .medium))
                     .foregroundStyle(scheme == .dark ? .white : Color(red: 0.12, green: 0.19, blue: 0.38))
-                    .shadow(color: .blue.opacity(0.16), radius: 12, y: 3)
+                    .shadow(color: (entry.artwork == .sunrise ? Color.orange : .blue).opacity(0.16), radius: 12, y: 3)
                     .frame(width: proxy.size.width * 0.41)
                     .accessibilityHidden(true)
             }
@@ -48,7 +49,10 @@ struct ToolBanner: View {
                         : [Color(red: 0.93, green: 0.95, blue: 0.99), Color(red: 0.84, green: 0.89, blue: 1)],
                     startPoint: .leading, endPoint: .trailing
                 )
-                RadialGradient(colors: [.blue.opacity(0.22), .clear],
+                if entry.artwork == .sunrise {
+                    SunRings()
+                }
+                RadialGradient(colors: [(entry.artwork == .sunrise ? NoonPalette.sun : .blue).opacity(0.22), .clear],
                                center: UnitPoint(x: 0.795, y: 0.5), startRadius: 0, endRadius: 128)
                 if entry.artwork == .soundWave { SoundWave() }
             }
@@ -90,6 +94,21 @@ private struct SoundWave: View {
                     control2: CGPoint(x: start + span * 0.86, y: 103 - 123 * t)
                 )
                 context.stroke(path, with: stroke, lineWidth: 0.8)
+            }
+        }
+    }
+}
+
+private struct SunRings: View {
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width * 0.795, y: size.height / 2)
+            for index in 0..<12 {
+                let t = CGFloat(index) / 11
+                let radius: CGFloat = 45 + t * 76
+                let ring = CGRect(x: center.x - radius, y: center.y - radius,
+                                  width: radius * 2, height: radius * 2)
+                context.stroke(Path(ellipseIn: ring), with: .color(NoonPalette.sun.opacity(0.58 * (1 - t))), lineWidth: 0.8)
             }
         }
     }

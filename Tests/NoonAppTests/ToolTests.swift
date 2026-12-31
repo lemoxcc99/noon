@@ -62,8 +62,8 @@ struct ToolTests {
         reopened.stop()
     }
 
-    @Test("The catalog exposes only Listening Modes, even with legacy preferences")
-    func listeningModesOnly() {
+    @Test("Legacy preferences cannot add unregistered tools to a single-entry catalog")
+    func legacyCatalog() {
         let fixture = ToolFixture()
         defer { fixture.cleanup() }
         fixture.defaults.set(true, forKey: "tools.images.enabled")

@@ -18,6 +18,7 @@ enum NoonPalette {
 
     static let accentBlue = dynamicColor(lightHex: 0x0A74DA, darkHex: 0x57C1FF)
     static let accentGreen = dynamicColor(lightHex: 0x1B8A57, darkHex: 0x59D499)
+    static let sun = dynamicColor(lightHex: 0xC76800, darkHex: 0xFFBD55)
     static let accentRed = dynamicColor(lightHex: 0xD63638, darkHex: 0xFF6161)
 
     static func dynamicColor(
@@ -80,18 +81,21 @@ private struct NoonMark: Shape {
 }
 
 // The property wrapper also builds on Command Line Tools without the SwiftUI macro plug-in.
-typealias HoverState = State<Bool>
+typealias ViewState<Value> = State<Value>
+typealias HoverState = ViewState<Bool>
 
 struct Keycaps: View {
     @Environment(\.noonLanguage) private var localized
     let chord: KeyChord
     var large = false
     var highlighted = false
+    var compact = false
 
     var body: some View {
         let size: CGFloat = large ? 24 : 18
+        let labels = chord.keyLabels(in: localized)
         HStack(spacing: large ? 4 : 3) {
-            ForEach(chord.keyLabels(in: localized), id: \.self) { key in
+            ForEach(compact && labels.count > 3 ? [labels.joined()] : labels, id: \.self) { key in
                 Text(verbatim: key)
                     .offset(y: key == "⌃" ? 1.5 : 0)
                     .padding(.horizontal, key.count == 1 ? 0 : 5)

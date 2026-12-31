@@ -25,6 +25,7 @@ struct ToolRegistration: Identifiable {
 
 @MainActor
 protocol NoonTool: AnyObject {
+    var isEngaged: Bool { get }
     var shortcutBindings: ShortcutBindings? { get }
     var settingsContent: AnyView? { get }
     func contextMenuItems(in language: AppLanguage) -> [NSMenuItem]
@@ -35,6 +36,7 @@ protocol NoonTool: AnyObject {
 }
 
 extension NoonTool {
+    var isEngaged: Bool { false }
     var shortcutBindings: ShortcutBindings? { nil }
     var settingsContent: AnyView? { nil }
     func contextMenuItems(in language: AppLanguage) -> [NSMenuItem] { [] }

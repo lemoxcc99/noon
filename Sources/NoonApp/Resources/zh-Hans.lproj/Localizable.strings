@@ -79,3 +79,35 @@
 "Open Noon" = "打开 Noon";
 "Close Noon" = "关闭 Noon";
 "Quit Noon" = "退出 Noon";
+
+/* Keep Awake */
+"Keep Awake" = "保持唤醒";
+"Prevent idle sleep while you work." = "防止 Mac 在闲置时自动睡眠";
+"Toggle Keep Awake" = "开启或关闭保持唤醒";
+"Keep Awake Shortcut" = "保持唤醒快捷键";
+"Keep Awake is off" = "已关闭保持唤醒";
+"Keep Awake timer ended" = "保持唤醒已结束";
+"Couldn’t apply Keep Awake. Try again." = "无法应用唤醒设置，请重试。";
+"Keeping awake" = "正在保持唤醒";
+"Keep display on while awake" = "唤醒期间保持屏幕常亮";
+"Prevent idle sleep" = "防止自动睡眠";
+"15 min" = "15 分钟";
+"30 min" = "30 分钟";
+"1 hr" = "1 小时";
+"2 hr" = "2 小时";
+"4 hr" = "4 小时";
+"8 hr" = "8 小时";
+"Until stopped" = "手动关闭";
+"Until…" = "直到…";
+"Until %@" = "%@ 结束";
+"Until %@ tomorrow" = "明天 %@ 结束";
+"End time" = "结束时间";
+"Today" = "今天";
+"Tomorrow" = "明天";
+"Start" = "开启";
+"Apply" = "应用";
+"Stop Keeping Awake" = "关闭保持唤醒";
+"Default · %@" = "默认 %@";
+"Default duration" = "默认时长";
+"Used by the switch and shortcut." = "通过开关或快捷键开启时使用。";
+"Running" = "运行中";

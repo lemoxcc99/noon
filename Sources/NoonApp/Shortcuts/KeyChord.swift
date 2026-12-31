@@ -8,6 +8,7 @@ struct KeyChord: Equatable, Codable, Sendable {
     let modifiers: UInt32
 
     static let defaultToggle = KeyChord(keyCode: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | shiftKey))
+    static let defaultKeepAwake = KeyChord(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(controlKey | shiftKey))
     static let modifierMask = UInt32(cmdKey | optionKey | controlKey | shiftKey)
 
     init(keyCode: UInt32, modifiers: UInt32) {

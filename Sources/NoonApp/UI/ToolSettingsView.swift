@@ -32,7 +32,7 @@ struct ToolSettingsView: View {
                         .frame(maxWidth: 660, alignment: .topLeading)
                         .padding(.horizontal, 32)
                         .padding(.top, 45)
-                        .padding(.bottom, compact ? 12 : 30)
+                        .padding(.bottom, compact ? 12 : 20)
                         .frame(maxWidth: .infinity, alignment: .top)
                     }
                     .id(session.selection)
@@ -191,31 +191,33 @@ struct ToolSettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ToolBanner(entry: entry)
                 .padding(.bottom, 24)
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(localized("Enable this tool")).font(.system(size: 13.5, weight: .medium))
-                    Text(entry.shortcutTitleKey == nil ? localized("Show in the menu bar.") : localized("Show in the menu bar and enable shortcuts."))
-                        .font(.system(size: 12))
-                        .foregroundStyle(NoonPalette.mute)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(localized("Enable this tool")).font(.system(size: 13.5, weight: .medium))
+                        Text(entry.shortcutTitleKey == nil ? localized("Show in the menu bar.") : localized("Show in the menu bar and enable shortcuts."))
+                            .font(.system(size: 12))
+                            .foregroundStyle(NoonPalette.mute)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    enableSwitch(entry)
                 }
-                Spacer(minLength: 0)
-                enableSwitch(entry)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 70)
+                if let content = tools.tool(entry.id)?.settingsContent {
+                    separator
+                    content
+                }
             }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 70)
             .settingsGroup()
-
-            if let content = tools.tool(entry.id)?.settingsContent {
-                content.padding(.top, 20)
-            }
 
             if let action = entry.shortcutTitleKey {
                 Text(localized("Global Shortcut"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(NoonPalette.mute)
                     .padding(.leading, 3)
-                    .padding(.top, 25)
+                    .padding(.top, 18)
                     .padding(.bottom, 9)
                 if let binding = tools.tool(entry.id)?.shortcutBindings {
                     ShortcutRow(session: session, entry: entry, bindings: binding, showTool: false)

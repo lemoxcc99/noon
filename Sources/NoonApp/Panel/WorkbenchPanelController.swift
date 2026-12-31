@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import AppKit
+import Carbon.HIToolbox
 import Foundation
 import SwiftUI
 
@@ -210,11 +211,18 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
               event.window === panel || (event.window == nil && panel.isKeyWindow) else { return event }
         let significantModifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
 
-        if event.keyCode == 53 && significantModifiers.isEmpty {
-            if let inputClient = panel.firstResponder as? NSTextInputClient,
-               inputClient.hasMarkedText() {
-                return event
-            }
+        if let inputClient = panel.firstResponder as? NSTextInputClient, inputClient.hasMarkedText() {
+            return event
+        }
+        if event.keyCode == kVK_Tab, significantModifiers == .control || significantModifiers == [.control, .shift] {
+            let entries = session.tools.enabled
+            guard entries.count > 1, let index = entries.firstIndex(where: { $0.id == session.current?.id })
+            else { return event }
+            let step = significantModifiers.contains(.shift) ? -1 : 1
+            session.select(entries[(index + step + entries.count) % entries.count].id)
+            return nil
+        }
+        if event.keyCode == kVK_Escape && significantModifiers.isEmpty {
             dismiss(restorePreviousApp: true)
             return nil
         }

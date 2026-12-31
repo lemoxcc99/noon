@@ -2,17 +2,30 @@
 
 import SwiftUI
 
+private struct ToolPickerVisibleKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var noonToolPickerVisible: Bool {
+        get { self[ToolPickerVisibleKey.self] }
+        set { self[ToolPickerVisibleKey.self] = newValue }
+    }
+}
+
 struct WorkbenchView: View {
     @Environment(\.noonLanguage) private var localized
     let session: PanelSession
 
     var body: some View {
+        let hasPicker = session.tools.enabled.count > 1
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         VStack(spacing: 0) {
-            if session.tools.enabled.count > 1 { toolPicker }
+            if hasPicker { toolPicker }
             Group {
                 if let current = session.current, let tool = session.tools.tool(current.id) {
                     tool.quickActions { session.onSettings?(.shortcuts) }
+                        .environment(\.noonToolPickerVisible, hasPicker)
                         .id(current.id)
                 } else {
                     Label(localized("Enable tools in Settings."), systemImage: "square.grid.2x2")
@@ -25,7 +38,9 @@ struct WorkbenchView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .overlay(alignment: .topTrailing) { closeButton }
+            .overlay(alignment: .topTrailing) {
+                if !hasPicker { closeButton.padding(.trailing, 10).padding(.top, 21) }
+            }
             Rectangle().fill(NoonPalette.hairline.opacity(0.82)).frame(height: 1)
             footer
         }
@@ -54,37 +69,29 @@ struct WorkbenchView: View {
         .help(localized("Close") + " (Esc)")
         .accessibilityLabel(localized("Close"))
         .accessibilityIdentifier("noon.close")
-        .padding(.trailing, 10)
-        .padding(.top, 21)
     }
 
     private var toolPicker: some View {
         let entries = session.tools.enabled
         let current = session.current?.id
-        return HStack(spacing: 4) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 4) {
-                        ForEach(entries) { entry in
-                            let selected = entry.id == current
-                            Button { session.select(entry.id) } label: {
-                                Image(systemName: entry.symbol)
-                                    .font(.system(size: 15, weight: .medium))
-                                    .frame(width: 40, height: 30)
-                            }
-                            .buttonStyle(QuietButtonStyle(active: selected))
-                            .help(localized(entry.titleKey))
-                            .accessibilityLabel(localized(entry.titleKey))
-                            .accessibilityAddTraits(selected ? .isSelected : [])
-                            .id(entry.id)
+        return HStack(spacing: 8) {
+            if entries.count <= 6 {
+                HStack(spacing: 2) {
+                    ForEach(entries) { entry in toolButton(entry, showTitle: entries.count == 2, flexible: true) }
+                }
+                .padding(3)
+                .background(NoonPalette.track, in: RoundedRectangle(cornerRadius: 11))
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(entries) { entry in toolButton(entry, showTitle: false, flexible: false) }
                         }
                     }
+                    .onChange(of: current, initial: true) { _, id in
+                        if let id { proxy.scrollTo(id) }
+                    }
                 }
-                .onChange(of: current, initial: true) { _, id in
-                    if let id { proxy.scrollTo(id) }
-                }
-            }
-            if entries.count > 7 {
                 Menu {
                     ForEach(entries) { entry in
                         Button { session.select(entry.id) } label: {
@@ -100,10 +107,48 @@ struct WorkbenchView: View {
                 .accessibilityLabel(localized("All enabled tools"))
                 .help(localized("All enabled tools"))
             }
+            closeButton
         }
-        .frame(height: 32)
-        .padding(.horizontal, 12)
+        .frame(height: entries.count <= 6 ? 36 : 32)
+        .padding(.leading, 12)
+        .padding(.trailing, 10)
         .padding(.top, 10)
+    }
+
+    private func toolButton(_ entry: ToolRegistration, showTitle: Bool, flexible: Bool) -> some View {
+        let selected = session.current?.id == entry.id
+        let running = session.tools.tool(entry.id)?.isEngaged == true
+        let title = localized(entry.titleKey)
+        return Button { session.select(entry.id) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: entry.symbol)
+                    .font(.system(size: showTitle ? 13 : 15, weight: .medium))
+                    .foregroundStyle(selected ? NoonPalette.accentBlue : NoonPalette.mute)
+                if showTitle {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                }
+            }
+            .frame(width: flexible ? nil : 40, height: 30)
+            .frame(maxWidth: flexible ? .infinity : nil)
+            .overlay(alignment: .topTrailing) {
+                if running {
+                    Circle().fill(NoonPalette.accentGreen)
+                        .frame(width: 6, height: 6)
+                        .padding(5)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(QuietButtonStyle(active: selected))
+        .help(title)
+        .accessibilityIdentifier("noon.tools.\(entry.id.rawValue)")
+        .accessibilityLabel(title)
+        .accessibilityValue(running ? localized("Running") : "")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .id(entry.id)
     }
 
     private var footer: some View {

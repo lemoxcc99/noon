@@ -5,14 +5,11 @@ import NoonCore
 import SwiftUI
 
 @MainActor
-final class ListeningHUD {
+final class ToolHUD {
     private var panel: NSPanel?
     private var dismissal: Task<Void, Never>?
 
     func show(_ result: Result<ListeningDevice, ListeningError>, language: AppLanguage, avoiding panelFrame: NSRect? = nil) {
-        hide()
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
-            ?? NSScreen.main else { return }
         let label: String
         let symbol: String
         switch result {
@@ -24,6 +21,18 @@ final class ListeningHUD {
             symbol = error == .selectHeadphones || error == .selectOutput ? "headphones" : "exclamationmark.circle"
         }
 
+        let duration: Duration
+        switch result {
+        case .success: duration = .milliseconds(1700)
+        case .failure: duration = .seconds(3)
+        }
+        show(label: label, symbol: symbol, duration: duration, avoiding: panelFrame)
+    }
+
+    func show(label: String, symbol: String, duration: Duration = .milliseconds(1700), avoiding panelFrame: NSRect?) {
+        hide()
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
+            ?? NSScreen.main else { return }
         let view = NSHostingView(rootView:
             Label(label, systemImage: symbol)
                 .font(.system(size: 14, weight: .semibold))
@@ -55,11 +64,6 @@ final class ListeningHUD {
         window.orderFrontRegardless()
         panel = window
         dismissal = Task { [weak self] in
-            let duration: Duration
-            switch result {
-            case .success: duration = .milliseconds(1700)
-            case .failure: duration = .seconds(3)
-            }
             try? await Task.sleep(for: duration)
             if !Task.isCancelled { self?.hide() }
         }

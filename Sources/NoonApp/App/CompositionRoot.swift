@@ -9,11 +9,13 @@ final class CompositionRoot {
     var onLanguageChange: ((AppLanguage) -> Void)?
     private let defaults: UserDefaults
     private let listeningModesFactory: @MainActor () -> ListeningModesTool
-    private let hud = ListeningHUD()
+    private let hotKeys: any HotKeyRegistering
+    private let hud = ToolHUD()
     private let activation = WindowActivationPolicy()
 
     private(set) lazy var tools = ToolRuntime(defaults: defaults, catalog: [
-        .listeningModes { [unowned self] in self.makeListeningModesTool() }
+        .listeningModes { [unowned self] in self.makeListeningModesTool() },
+        .keepAwake { [unowned self] in self.makeKeepAwakeTool() }
     ])
     private(set) lazy var panelController = WorkbenchPanelController(
         tools: tools, preferences: preferences, activationHandoff: ActivationHandoff()
@@ -24,13 +26,15 @@ final class CompositionRoot {
     init(
         defaults: UserDefaults = .standard,
         loginItem: any LoginItemService = SystemLoginItem(),
+        hotKeys: any HotKeyRegistering = GlobalHotKeys.shared,
         listeningModesFactory: (@MainActor () -> ListeningModesTool)? = nil
     ) {
         self.defaults = defaults
+        self.hotKeys = hotKeys
         preferences = AppPreferences(defaults: defaults, loginItem: loginItem)
         statusItemController = StatusItemController(preferences: preferences)
         self.listeningModesFactory = listeningModesFactory ?? {
-            ListeningModesTool(shortcuts: ShortcutBindings(defaults: defaults, registry: GlobalHotKeys.shared))
+            ListeningModesTool(shortcuts: ShortcutBindings(defaults: defaults, registry: hotKeys))
         }
         preferences.onLanguageChange = { [weak self] language in
             self?.settingsController?.window?.title = language("Noon Settings")
@@ -91,6 +95,16 @@ final class CompositionRoot {
         settingsController?.close()
         tools.shutdown()
         hud.hide()
+    }
+
+    private func makeKeepAwakeTool() -> KeepAwakeTool {
+        let tool = KeepAwakeTool(defaults: defaults, registry: hotKeys)
+        tool.onFeedback = { [weak self] feedback in
+            guard let self else { return }
+            let message = feedback.message(in: self.preferences.language)
+            self.hud.show(label: message.label, symbol: message.symbol, avoiding: self.panelController.visibleFrame)
+        }
+        return tool
     }
 
     private func makeListeningModesTool() -> ListeningModesTool {

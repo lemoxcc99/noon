@@ -4,7 +4,7 @@
 
 ## 工程结构
 
-- [NoonCore](Sources/NoonCore/Audio) 负责读取音频输出、解析设备能力、切换并确认模式。测试可用替身替换硬件。
+- [NoonCore](Sources/NoonCore) 封装[音频输出与模式切换](Sources/NoonCore/Audio)及[电源断言](Sources/NoonCore/Power)。单元测试使用替身。
 - [NoonApp](Sources/NoonApp) 用 AppKit 管理菜单栏、浮动面板和独立设置窗口，SwiftUI 渲染界面。
 - [工具目录](Sources/NoonApp/Tools/ToolRuntime.swift) 统一管理内置工具的启停、当前选择和可见状态。新增工具时实现 `NoonTool`，在 [CompositionRoot](Sources/NoonApp/App/CompositionRoot.swift) 中注册工厂。可参考[聆听模式](Sources/NoonApp/Tools/ListeningModes/ListeningModesRegistration.swift)。
 - [菜单栏图标](Sources/NoonApp/Resources/MenuBar) 由 SwiftPM 和打包脚本共用。应用图标来自 [noon.png](assets/brand/noon/noon.png)，界面标志的矢量原稿是 [noon.svg](assets/brand/noon/noon.svg)。
@@ -37,7 +37,7 @@ NOON_TEST_LANGUAGE=zh-Hans ./Scripts/check-panel.sh
 NOON_TEST_LANGUAGE=en ./Scripts/check-panel.sh
 ```
 
-桌面测试会打开窗口、短暂注册热键并读取当前音频输出。面板检查使用隔离的偏好与模拟耳机，采集测试应用自己的窗口。自动化测试通过模拟服务切换登录项，不会注册真实的登录项。验证系统集成时请运行打包后的开发版，先记录原开关状态，核对系统「登录项」后再恢复原状。需要保留截图时，将 `NOON_PREVIEW_DIR` 指向工作区外的临时目录。
+桌面测试会打开窗口、短暂注册热键并读取当前音频输出。保持唤醒测试会短暂阻止自动睡眠，用 `pmset -g assertions` 核对本进程的断言，并在结束时释放。面板检查使用隔离的偏好与模拟耳机，采集测试应用自己的窗口。自动化测试通过模拟服务切换登录项，不会注册真实的登录项。验证系统集成时请运行打包后的开发版，先记录原开关状态，核对系统「登录项」后再恢复原状。需要保留截图时，将 `NOON_PREVIEW_DIR` 指向工作区外的临时目录。
 
 **真机写入测试默认关闭。** 只在允许短暂切换已连接耳机时单独运行。先将支持两种模式的耳机设为系统输出，并切到降噪或通透。
 

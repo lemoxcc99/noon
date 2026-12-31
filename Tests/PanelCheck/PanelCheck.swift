@@ -12,13 +12,14 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     private let appDelegate = AppDelegate()
     private var failures = 0
     private var verifyQuit: (() -> Bool)?
-    private var languageIndex = 0
+    private var optionIndex = 0
+    private var optionCount = 0
 
-    @objc private func chooseLanguageItem(_ notification: Notification) {
+    @objc private func chooseOption(_ notification: Notification) {
         guard let menu = notification.object as? NSMenu else { return }
         DispatchQueue.main.async {
-            if menu.numberOfItems == AppLanguage.allCases.count + 1 {
-                menu.performActionForItem(at: self.languageIndex)
+            if menu.numberOfItems == self.optionCount {
+                menu.performActionForItem(at: self.optionIndex)
             }
             menu.cancelTrackingWithoutAnimation()
         }
@@ -42,7 +43,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { exit(2) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 75) { exit(2) }
         Task {
             do {
                 try await checkNavigation()
@@ -58,7 +59,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         let fixture = ToolFixture()
         fixture.headphones.mode.withLock { $0 = nil }
         let loginItem = TestLoginItem()
-        let root = CompositionRoot(defaults: fixture.defaults, loginItem: loginItem) {
+        let root = CompositionRoot(defaults: fixture.defaults, loginItem: loginItem, hotKeys: fixture.keys) {
             ListeningModesTool(hardware: fixture.headphones, shortcuts: fixture.bindings(), observation: nil)
         }
         appDelegate.start(with: root)
@@ -71,10 +72,14 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             fixture.cleanup()
         }
         try await settle()
-        guard let button = root.statusItemController.button, let bar = button.window else {
+        guard let button = root.statusItemController.button, button.window != nil else {
             throw CheckFailed.missingStatusItem
         }
         func clickMenuBar() {
+            guard let bar = button.window else { return }
+            // Posting an event to an accessory app does not grant it the foreground
+            // activation that accompanies a physical click on its status item.
+            if !controller.isVisible && !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
             let center = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
             click(bar, x: center.x, fromTop: bar.frame.height - center.y)
         }
@@ -84,6 +89,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         else { throw CheckFailed.missingPanel }
         let top = panel.frame.maxY
         guard let screen = panel.screen, top > screen.visibleFrame.maxY - 65 else { throw CheckFailed.navigation }
+        try await checkKeepAwake(root, fixture: fixture, panel: panel, top: top, reopen: clickMenuBar)
         guard root.tools.listeningModes?.shortcuts.saved == .defaultToggle, fixture.keys.actions.count == 1 else {
             throw CheckFailed.recording
         }
@@ -107,17 +113,22 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard let session = root.settingsController?.session,
               session.selection == .general else { throw CheckFailed.navigation }
         let preferences = root.preferences
-        func chooseLanguage(_ language: AppLanguage?) async throws {
-            guard let index = ([nil] + AppLanguage.allCases).firstIndex(of: language) else { throw CheckFailed.language }
-            languageIndex = index
+        func choose(_ index: Int, count: Int, y: CGFloat, changed: () -> Bool) async throws {
+            optionIndex = index
+            optionCount = count
             let center = NotificationCenter.default
-            center.addObserver(self, selector: #selector(chooseLanguageItem(_:)),
+            center.addObserver(self, selector: #selector(chooseOption(_:)),
                                name: NSMenu.didBeginTrackingNotification, object: nil)
             defer { center.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil) }
-            clickSetting(655, 193)
+            clickSetting(655, y)
             // Let AppKit finish dismissing the pop-up before capturing the window.
-            try await waitUntil { preferences.languageOverride == language }
+            try await waitUntil(changed)
             try await settle()
+        }
+        func chooseLanguage(_ language: AppLanguage?) async throws {
+            let choices = [nil] + AppLanguage.allCases
+            guard let index = choices.firstIndex(of: language) else { throw CheckFailed.language }
+            try await choose(index, count: choices.count, y: 193) { preferences.languageOverride == language }
         }
         let systemLanguage = preferences.systemLanguage
         let originalFrame = settings.frame
@@ -207,6 +218,27 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
               fixture.keys.actions.keys.first == registration, fixture.keys.actions.count == 1,
               fixture.headphones.writes.withLock({ $0.isEmpty }) else { throw CheckFailed.language }
         print("PASS live language selection, persistence, menu titles and shortcut feedback")
+        clickSetting(85, 301)
+        try await settle()
+        guard session.selection == .tool(.keepAwake) else { throw CheckFailed.navigation }
+        clickSetting(686, 252)
+        try await settle()
+        guard let awake = root.tools.keepAwake, !awake.isEngaged, fixture.keys.actions.count == 2
+        else { throw CheckFailed.toggle }
+        try await check(settings, name: "awake-settings", top: settingsTop)
+        try await choose(1, count: AwakeDuration.allCases.count, y: 313) { awake.defaultDuration == .thirty }
+        clickSetting(85, 187)
+        try await settle()
+        guard session.selection == .shortcuts else { throw CheckFailed.navigation }
+        try await check(settings, name: "both-shortcuts", top: settingsTop)
+        clickSetting(85, 301)
+        try await settle()
+        fixture.keys.press(.defaultKeepAwake)
+        guard awake.session?.duration == .thirty else { throw CheckFailed.toggle }
+        clickSetting(686, 252)
+        try await settle()
+        guard root.tools.keepAwake == nil, !awake.isEngaged, fixture.keys.actions.count == 1
+        else { throw CheckFailed.toggle }
         clickSetting(85, 264)
         try await settle()
         guard session.selection == .tool(.listeningModes) else { throw CheckFailed.navigation }
@@ -407,13 +439,14 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard controller.isVisible, !tool.status.allows(.toggle) else { throw CheckFailed.state }
         try await check(panel, name: "disconnected-light", top: top)
         clickSettings()
+        try await waitUntil { settings.isVisible && !controller.isVisible && session.selection == .general }
         try await settle()
-        guard settings.isVisible, !controller.isVisible, session.selection == .general else { throw CheckFailed.reopen }
         settings.performClose(nil)
+        try await waitUntil { !settings.isVisible && NSApp.activationPolicy() == .accessory }
         try await settle()
         clickMenuBar()
+        try await waitUntil { controller.isVisible && !settings.isVisible }
         try await settle()
-        guard controller.isVisible, !settings.isVisible else { throw CheckFailed.reopen }
         try await check(panel, name: "reopened", top: top)
 
         click(panel, x: 333, fromTop: 34)
@@ -447,6 +480,82 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         let top = screen.visibleFrame.maxY - 28
         let target = panel.map { abs(hud.frame.maxY - top) < 1 ? top : $0.minY - 10 } ?? top
         try await check(hud, name: name, top: target)
+    }
+
+    private func checkKeepAwake(_ root: CompositionRoot, fixture: ToolFixture, panel: NSWindow,
+                                top: CGFloat, reopen: () -> Void) async throws {
+        guard let awake = root.tools.keepAwake, awake.shortcuts.saved == .defaultKeepAwake,
+              fixture.keys.actions.count == 2, !awake.isEngaged else { throw CheckFailed.recording }
+        func tap(_ x: CGFloat, _ y: CGFloat) async throws {
+            guard panel.isVisible else { throw CheckFailed.missingPanel }
+            click(panel, x: x, fromTop: y)
+            try await settle()
+        }
+        func verifySelection(_ id: ToolID) async throws {
+            do {
+                try await waitUntil {
+                    panel.isVisible && root.tools.current?.id == id && awake.panelVisible == (id == .keepAwake)
+                }
+            } catch {
+                print("Tool selection expected", id.rawValue, "actual", root.tools.current?.id.rawValue ?? "none",
+                      "visible", panel.isVisible, "key", panel.isKeyWindow, "active", NSApp.isActive)
+                throw error
+            }
+        }
+        try await check(panel, name: "both", top: top)
+        try await tap(233, 28)
+        try await verifySelection(.keepAwake)
+        try await check(panel, name: "awake", top: top)
+        try await tap(319, 80)
+        guard awake.session?.duration == .hour else { throw CheckFailed.toggle }
+        try await tap(136, 127)
+        guard let timed = awake.session, timed.duration == .thirty else { throw CheckFailed.toggle }
+        try await tap(325, panel.frame.height - 68)
+        guard awake.keepDisplayOn, awake.session == timed else { throw CheckFailed.toggle }
+        try await Task.sleep(for: .seconds(1))
+        try await check(panel, name: "awake-timer", top: top)
+        try await tap(88, 28)
+        try await verifySelection(.listeningModes)
+        guard awake.session == timed else { throw CheckFailed.state }
+        try await check(panel, name: "awake-background", top: top)
+        try await tap(333, 28)
+        guard !panel.isVisible, awake.session == timed else { throw CheckFailed.navigation }
+        fixture.keys.press(.defaultKeepAwake)
+        try await settle()
+        guard !awake.isEngaged else { throw CheckFailed.toggle }
+        try await checkFeedback(root.preferences.language("Keep Awake is off"), name: "awake-hud")
+        reopen()
+        try await settle()
+        try await tap(230, 28)
+        try await verifySelection(.keepAwake)
+        try await tap(220, 164)
+        guard awake.session?.duration == .indefinite else { throw CheckFailed.toggle }
+        try await check(panel, name: "awake-indefinite", top: top)
+        try await tap(220, 164)
+        guard !awake.isEngaged else { throw CheckFailed.toggle }
+        root.preferences.theme = .light
+        try await tap(300, 164)
+        try await check(panel, name: "awake-until", top: top)
+        try await tap(317, 205)
+        guard awake.session?.end != nil, awake.session?.duration == nil else { throw CheckFailed.toggle }
+        try await check(panel, name: "awake-light", top: top)
+        let menu = root.statusItemController.makeMenu()
+        guard let stop = menu.item(withTitle: root.preferences.language("Stop Keeping Awake"))
+        else { throw CheckFailed.navigation }
+        menu.performActionForItem(at: menu.index(of: stop))
+        guard !awake.isEngaged else { throw CheckFailed.toggle }
+        root.tools.setEnabled(false, for: .listeningModes)
+        awake.shortcuts.bind(KeyChord(keyCode: UInt32(kVK_Space), modifiers: KeyChord.modifierMask))
+        try await settle()
+        try await check(panel, name: "awake-solo", top: top)
+        guard root.tools.current?.id == .keepAwake, fixture.keys.actions.count == 1 else { throw CheckFailed.toggle }
+        awake.shortcuts.bind(.defaultKeepAwake)
+        root.tools.setEnabled(true, for: .listeningModes)
+        root.preferences.theme = .dark
+        root.tools.setEnabled(false, for: .keepAwake)
+        try await settle()
+        guard root.tools.current?.id == .listeningModes else { throw CheckFailed.navigation }
+        print("PASS tool switching, awake duration, display, hidden shortcut, custom time and context menu")
     }
 
     private enum CheckFailed: Error {
