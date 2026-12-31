@@ -2,8 +2,25 @@
 
 import Foundation
 import NoonCore
+import ServiceManagement
 import Synchronization
 @testable import NoonApp
+
+@MainActor
+final class TestLoginItem: LoginItemService {
+    var status: SMAppService.Status? = .notRegistered
+    var writes: [Bool] = []
+    var settingsOpened = false
+    var change: ((Bool) async throws -> Void)?
+
+    func setEnabled(_ enabled: Bool) async throws {
+        writes.append(enabled)
+        if let change { try await change(enabled) }
+        else { status = enabled ? .enabled : .notRegistered }
+    }
+
+    func openSettings() { settingsOpened = true }
+}
 
 @MainActor
 final class TestKeys: HotKeyRegistering {

@@ -59,6 +59,7 @@ In **Settings → Manage Tools**, turning off Listening Modes releases the short
 
 Open **Settings → General** to customize Noon.
 
+- **Launch at Login** is off by default. Turn it on to start Noon in the menu bar when you sign in to your Mac. If macOS asks for approval, click **Open Login Items…** and allow Noon.
 - **App Language** lets you choose **Follow System**, **Simplified Chinese**, or **English**.
 - **Appearance** lets you choose **Follow System**, **Light**, or **Dark**. Language and appearance changes take effect immediately in Noon and persist after restart.
 

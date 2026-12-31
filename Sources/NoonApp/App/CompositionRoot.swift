@@ -21,9 +21,13 @@ final class CompositionRoot {
     let statusItemController: StatusItemController
     private(set) var settingsController: SettingsWindowController?
 
-    init(defaults: UserDefaults = .standard, listeningModesFactory: (@MainActor () -> ListeningModesTool)? = nil) {
+    init(
+        defaults: UserDefaults = .standard,
+        loginItem: any LoginItemService = SystemLoginItem(),
+        listeningModesFactory: (@MainActor () -> ListeningModesTool)? = nil
+    ) {
         self.defaults = defaults
-        preferences = AppPreferences(defaults: defaults)
+        preferences = AppPreferences(defaults: defaults, loginItem: loginItem)
         statusItemController = StatusItemController(preferences: preferences)
         self.listeningModesFactory = listeningModesFactory ?? {
             ListeningModesTool(shortcuts: ShortcutBindings(defaults: defaults, registry: GlobalHotKeys.shared))

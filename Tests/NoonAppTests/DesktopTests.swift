@@ -286,7 +286,10 @@ struct DesktopTests {
     func generalSettings() async throws {
         _ = NSApplication.shared
         let fixture = ToolFixture()
-        let root = CompositionRoot(defaults: fixture.defaults, listeningModesFactory: fixture.makeTool)
+        let loginItem = TestLoginItem()
+        let root = CompositionRoot(
+            defaults: fixture.defaults, loginItem: loginItem, listeningModesFactory: fixture.makeTool
+        )
         defer {
             root.shutdown()
             fixture.cleanup()
@@ -304,10 +307,14 @@ struct DesktopTests {
         try await settle()
         try snapshot(window, name: "general-minimum-en")
 
+        try click(in: window, x: 580, fromTop: 116)
+        try await settle()
+        #expect(loginItem.writes == [true])
         root.preferences.languageOverride = .simplifiedChinese
-        try click(in: window, x: 550, fromTop: 227)
+        try click(in: window, x: 550, fromTop: 282)
         try await settle()
         #expect(root.preferences.theme == .dark)
+        #expect(root.preferences.launchAtLogin.isEnabled)
         #expect(AppPreferences(defaults: fixture.defaults).theme == .dark)
         #expect(root.preferences.language == .simplifiedChinese)
         #expect(window.title == "Noon 设置")
@@ -320,7 +327,10 @@ struct DesktopTests {
         let visible = NSApp.windows.compactMap { $0 as? WorkbenchPanel }.first(where: \.isVisible)
         let panel = try #require(visible)
         try snapshot(panel, name: "localized-empty")
+        loginItem.status = .notRegistered
         root.openSettings()
+        try await settle()
+        #expect(!root.preferences.launchAtLogin.isEnabled && loginItem.writes == [true])
         #expect(root.settingsController?.window === window)
         #expect(window.contentView?.bounds.size == window.contentMinSize)
         root.tools.setEnabled(true, for: .listeningModes)

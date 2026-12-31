@@ -148,7 +148,10 @@ struct LocalizationTests {
             .outputChanged, .writeFailed, .unconfirmed, .cancelled
         ]
         let keys = ["General", "App Language", "Follow System", "Changes apply immediately to Noon only.",
-                    "Appearance", "Light", "Dark",
+                    "Appearance", "Light", "Dark", "Launch at Login", "Open Login Items…",
+                    "Allow Noon in Login Items.", "Launch at login is unavailable.",
+                    "Couldn’t update the login item. Try again.",
+                    "Run in the menu bar without a window.",
                     "Settings", "Noon Settings", "About Noon", "Hide Noon", "Hide Others", "Show All", "Quit Noon",
                     "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All",
                     "Window", "Minimize", "Zoom", "Close"] + errors.map(\.messageKey)

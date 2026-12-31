@@ -42,6 +42,12 @@
 "Show in the menu bar." = "在菜单栏显示。";
 "All enabled tools" = "已启用的工具";
 "General" = "通用";
+"Launch at Login" = "登录时启动";
+"Run in the menu bar without a window." = "在菜单栏运行，不打开窗口。";
+"Allow Noon in Login Items." = "请在系统的「登录项」中允许 Noon 启动。";
+"Open Login Items…" = "打开登录项…";
+"Launch at login is unavailable." = "当前无法设置登录时启动。";
+"Couldn’t update the login item. Try again." = "无法更新登录项，请重试。";
 "App Language" = "界面语言";
 "Appearance" = "外观";
 "Light" = "浅色";

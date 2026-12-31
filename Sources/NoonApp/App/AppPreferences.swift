@@ -74,6 +74,7 @@ enum AppLanguage: String, CaseIterable, Sendable {
 @Observable
 final class AppPreferences {
     private let defaults: UserDefaults
+    let launchAtLogin: LaunchAtLogin
     private static let languageKey = "app.language"
     private static let themeKey = "app.theme"
     @ObservationIgnored var onLanguageChange: ((AppLanguage) -> Void)?
@@ -99,8 +100,12 @@ final class AppPreferences {
 
     var language: AppLanguage { languageOverride ?? systemLanguage }
 
-    init(defaults: UserDefaults, preferredLanguages: [String] = Locale.preferredLanguages) {
+    init(
+        defaults: UserDefaults, preferredLanguages: [String] = Locale.preferredLanguages,
+        loginItem: any LoginItemService = SystemLoginItem()
+    ) {
         self.defaults = defaults
+        launchAtLogin = LaunchAtLogin(service: loginItem)
         theme = defaults.string(forKey: Self.themeKey).flatMap(AppTheme.init(rawValue:)) ?? .system
         systemLanguage = .matching(preferredLanguages)
         languageOverride = defaults.string(forKey: Self.languageKey).flatMap(AppLanguage.init(rawValue:))

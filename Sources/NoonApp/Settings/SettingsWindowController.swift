@@ -78,6 +78,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     func show(_ destination: SettingsDestination? = nil, overFullScreen: Bool = false) {
         guard let window else { return }
         if let destination { session.select(destination) }
+        // The reused window can be shown without a new SwiftUI appearance or key event.
+        session.preferences.launchAtLogin.refresh()
         let stayOnSpace = overFullScreen && !window.styleMask.contains(.fullScreen)
         if stayOnSpace {
             activation.exclude(window)
@@ -97,6 +99,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         // can leave the launching app in front when starting via --open-settings.
         NSApp.activate(ignoringOtherApps: true)
         if !stayOnSpace { window.makeKeyAndOrderFront(nil) }
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        session.preferences.launchAtLogin.refresh()
     }
 
     func windowDidResignKey(_ notification: Notification) {

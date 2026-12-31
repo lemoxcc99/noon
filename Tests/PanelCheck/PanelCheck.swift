@@ -57,7 +57,8 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     private func checkNavigation() async throws {
         let fixture = ToolFixture()
         fixture.headphones.mode.withLock { $0 = nil }
-        let root = CompositionRoot(defaults: fixture.defaults) {
+        let loginItem = TestLoginItem()
+        let root = CompositionRoot(defaults: fixture.defaults, loginItem: loginItem) {
             ListeningModesTool(hardware: fixture.headphones, shortcuts: fixture.bindings(), observation: nil)
         }
         appDelegate.start(with: root)
@@ -113,7 +114,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             center.addObserver(self, selector: #selector(chooseLanguageItem(_:)),
                                name: NSMenu.didBeginTrackingNotification, object: nil)
             defer { center.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil) }
-            clickSetting(655, 127)
+            clickSetting(655, 193)
             // Let AppKit finish dismissing the pop-up before capturing the window.
             try await waitUntil { preferences.languageOverride == language }
             try await settle()
@@ -136,6 +137,11 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         try await checkMenuOwnership(true)
         try await check(settings, name: "general", top: settingsTop)
+        let login = preferences.launchAtLogin
+        guard !login.isEnabled, loginItem.writes.isEmpty else { throw CheckFailed.login }
+        clickSetting(686, 131)
+        try await settle()
+        guard login.isEnabled, loginItem.writes == [true] else { throw CheckFailed.login }
         try await chooseLanguage(.english)
         guard preferences.languageOverride == .english, settings.title == "Noon Settings",
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "Settings…") != nil,
@@ -146,7 +152,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             throw CheckFailed.language
         }
         try await check(settings, name: "general-en", top: settingsTop)
-        clickSetting(470, 259)
+        clickSetting(470, 325)
         try await settle()
         try verifyAppearance(.light)
         try await check(settings, name: "general-en-light", top: settingsTop)
@@ -162,15 +168,35 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         }
         try await check(settings, name: "general-zh-light", top: settingsTop)
         try verifyAppearance(.light)
-        clickSetting(300, 259)
+        clickSetting(300, 325)
         try await settle()
         try verifyAppearance(.system)
         try await check(settings, name: "general-system", top: settingsTop)
-        clickSetting(640, 259)
+        clickSetting(640, 325)
         try await settle()
         try verifyAppearance(.dark)
         print("PASS live system, light and dark appearance, independent language selection and persistence")
         try await check(settings, name: "general-zh", top: settingsTop)
+        guard login.isEnabled, loginItem.writes == [true] else { throw CheckFailed.login }
+        clickSetting(686, 131)
+        try await settle()
+        guard !login.isEnabled, loginItem.writes == [true, false] else { throw CheckFailed.login }
+        loginItem.change = { _ in throw CocoaError(.fileWriteNoPermission) }
+        clickSetting(686, 131)
+        try await settle()
+        guard !login.isEnabled, login.failed else { throw CheckFailed.login }
+        try await check(settings, name: "general-login-failed", top: settingsTop)
+        loginItem.change = nil
+        loginItem.status = .requiresApproval
+        login.refresh()
+        try await settle()
+        try await check(settings, name: "general-approval", top: settingsTop)
+        clickSetting(657, 131)
+        try await settle()
+        guard loginItem.settingsOpened, loginItem.writes == [true, false, true] else { throw CheckFailed.login }
+        loginItem.status = .notRegistered
+        login.refresh()
+        print("PASS login switch, approval action and independent theme and language")
         fixture.keys.press(.defaultToggle)
         try await settle()
         try await checkFeedback("请先连接支持降噪的耳机", name: "language-hud")
@@ -425,7 +451,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
 
     private enum CheckFailed: Error {
         case activation, about, appearance
-        case language, missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
+        case language, login, missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
         case shortcutFeedback, lostFocus, timedOut, quit, focus, settingsKey, closeKey
     }
 
