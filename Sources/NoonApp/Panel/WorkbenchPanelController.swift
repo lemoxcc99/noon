@@ -71,7 +71,16 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         installEventMonitors()
 
         panel.makeKeyAndOrderFront(nil)
-        if !openedOverFullScreen, !NSApp.isActive { NSApp.activate() }
+        if !openedOverFullScreen, !NSApp.isActive {
+            // A direct status item click should take focus from another utility's panel.
+            // Passive launches still use cooperative activation.
+            if let button, let window = button.window, let event = NSApp.currentEvent,
+               event.window === window, event.type == .leftMouseDown {
+                NSApp.activate(ignoringOtherApps: true)
+            } else {
+                NSApp.activate()
+            }
+        }
         panel.recalculateKeyViewLoop()
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isVisible else { return }
@@ -167,10 +176,11 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
 
     private func installEventMonitors() {
         if globalMouseMonitor == nil {
-            globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.handleGlobalMouseDown()
-                }
+            let openedAt = ProcessInfo.processInfo.systemUptime
+            globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+                // A copy of the status item click may arrive after the panel opens.
+                guard event.timestamp > openedAt else { return }
+                self?.handleGlobalMouseDown(event)
             }
         }
 
@@ -193,16 +203,20 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func handleGlobalMouseDown() {
+    private func handleGlobalMouseDown(_ event: NSEvent) {
         guard panel.isVisible else { return }
-        let mouseLocation = NSEvent.mouseLocation
-        if panel.frame.contains(mouseLocation) {
-            return
+        let anchor = lastAnchorButton?.window
+        guard event.windowNumber != panel.windowNumber, event.windowNumber != anchor?.windowNumber else { return }
+
+        // Global event coordinates use the top left of the primary display.
+        // Use the click's position even if the pointer has already moved.
+        let point: NSPoint
+        if let location = event.cgEvent?.location, let primary = NSScreen.screens.first {
+            point = NSPoint(x: location.x, y: primary.frame.maxY - location.y)
+        } else {
+            point = NSEvent.mouseLocation
         }
-        if let anchorWindowFrame = lastAnchorButton?.window?.frame,
-           anchorWindowFrame.contains(mouseLocation) {
-            return
-        }
+        guard !panel.frame.contains(point), anchor?.frame.contains(point) != true else { return }
         dismiss(restorePreviousApp: false)
     }
 

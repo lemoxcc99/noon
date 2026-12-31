@@ -77,9 +77,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         }
         func clickMenuBar() {
             guard let bar = button.window else { return }
-            // Posting an event to an accessory app does not grant it the foreground
-            // activation that accompanies a physical click on its status item.
-            if !controller.isVisible && !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+            // Exercise the same activation path as a click from another app.
             let center = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
             click(bar, x: center.x, fromTop: bar.frame.height - center.y)
         }
@@ -87,6 +85,10 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         guard let panel = NSApp.windows.compactMap({ $0 as? WorkbenchPanel }).first(where: \.isVisible)
         else { throw CheckFailed.missingPanel }
+        if !controller.openedOverFullScreen {
+            guard NSApp.isActive, panel.isKeyWindow else { throw CheckFailed.navigation }
+            print("PASS status item click activated Noon and focused the panel")
+        }
         let top = panel.frame.maxY
         guard let screen = panel.screen, top > screen.visibleFrame.maxY - 65 else { throw CheckFailed.navigation }
         try await checkKeepAwake(root, fixture: fixture, panel: panel, top: top, reopen: clickMenuBar)
