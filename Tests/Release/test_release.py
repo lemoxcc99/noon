@@ -22,6 +22,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertGreaterEqual(app[0], icon / 2)
         self.assertGreaterEqual(height - app[1], icon / 2 + 24)
 
+    def test_first_launch_help(self):
+        notes = release.release_notes("owner/noon", "v1.0.0")
+        self.assertIn("仍要打开", notes)
+        self.assertIn("support.apple.com/", notes)
+
     def test_versions(self):
         self.assertEqual(release.version("v1.2.3"), "1.2.3")
         for stage in ["alpha", "beta", "rc"]:

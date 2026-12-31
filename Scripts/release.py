@@ -151,7 +151,7 @@ def release_notes(repo, tag):
 
 下载 [{name}]({url})，打开磁盘映像，将左侧的 Noon 拖到右侧的「应用程序」文件夹，再从「应用程序」启动。更新前请先退出正在运行的 Noon。
 
-此版本使用临时签名，未经 Apple 公证。macOS 可能阻止打开下载的应用。也可按 [README](https://github.com/{repo}/blob/{tag}/README.md) 从源码构建。
+此版本使用临时签名，未经 Apple 公证。如果首次打开时提示「Apple 无法验证」，仅在确认来源可信后，按 [Apple 的说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac) 前往「系统设置 → 隐私与安全性」，找到 Noon 并点按「仍要打开」。也可按 [README](https://github.com/{repo}/blob/{tag}/README.md) 从源码构建。
 """
 
 
