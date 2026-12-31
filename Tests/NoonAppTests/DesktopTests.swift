@@ -74,6 +74,7 @@ struct DesktopTests {
         _ = NSApplication.shared
         let fixture = ToolFixture()
         fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
+        fixture.defaults.set(false, forKey: ToolID.systemMonitor.preference)
         let root = CompositionRoot(defaults: fixture.defaults) {
             ListeningModesTool(hardware: fixture.headphones, shortcuts: fixture.bindings(), observation: nil)
         }
@@ -129,6 +130,7 @@ struct DesktopTests {
         _ = NSApplication.shared
         let fixture = ToolFixture()
         fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
+        fixture.defaults.set(false, forKey: ToolID.systemMonitor.preference)
         let root = CompositionRoot(defaults: fixture.defaults, listeningModesFactory: fixture.makeTool)
         let tools = root.tools
         let localized = root.preferences.language
@@ -289,6 +291,7 @@ struct DesktopTests {
         _ = NSApplication.shared
         let fixture = ToolFixture()
         fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
+        fixture.defaults.set(false, forKey: ToolID.systemMonitor.preference)
         let loginItem = TestLoginItem()
         let root = CompositionRoot(
             defaults: fixture.defaults, loginItem: loginItem, listeningModesFactory: fixture.makeTool
@@ -556,7 +559,7 @@ struct DesktopTests {
         #expect(try assertions().isEmpty)
     }
 
-    @Test("Production menu opens both tools, reads the real output and refreshes it on reopen")
+    @Test("Production menu reads local metrics and refreshes audio on return")
     func productionPanel() async throws {
         _ = NSApplication.shared
         let fixture = ToolFixture()
@@ -570,7 +573,7 @@ struct DesktopTests {
         let statusButton = try #require(root.statusItemController.button)
         let action = try #require(statusButton.action)
         #expect(statusButton.sendAction(action, to: statusButton.target))
-        #expect(root.tools.catalog.map(\.id) == [.listeningModes, .keepAwake])
+        #expect(root.tools.catalog.map(\.id) == [.listeningModes, .keepAwake, .systemMonitor])
         try await settle()
         let visiblePanel = NSApp.windows.compactMap { $0 as? WorkbenchPanel }.first(where: \.isVisible)
         let panel = try #require(visiblePanel)
@@ -588,6 +591,23 @@ struct DesktopTests {
             #expect(audio.menuStatus().device?.id == device.id)
         }
         #expect(audio.shortcuts.saved == .defaultToggle)
+        let monitor = try #require(root.tools.systemMonitor)
+        #expect(!monitor.isSampling)
+        try click(in: panel, x: 216, fromTop: 26)
+        for _ in 0..<60 where monitor.history.entries.count < 2 {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let sample = try #require(monitor.history.latest)
+        #expect(monitor.history.entries.first?.sample.cpu == nil)
+        #expect(sample.cpu != nil)
+        #expect(sample.memory?.total == ProcessInfo.processInfo.physicalMemory)
+        #expect(sample.uptime > 0)
+        print("NOON: local system reading", sample)
+        try snapshot(panel, name: "system-monitor")
+        try click(in: panel, x: 54, fromTop: 26)
+        try await settle()
+        #expect(!monitor.isSampling)
+        #expect(audio.output != nil)
         root.panelController.dismiss(restorePreviousApp: false)
         #expect(audio.output == nil)
         root.openPanel()
@@ -602,6 +622,7 @@ struct DesktopTests {
         let initialMenu = NSApp.mainMenu
         let fixture = ToolFixture()
         fixture.defaults.set(false, forKey: ToolID.keepAwake.preference)
+        fixture.defaults.set(false, forKey: ToolID.systemMonitor.preference)
         let chord = KeyChord(keyCode: UInt32(kVK_ANSI_K), modifiers: KeyChord.modifierMask)
         let preferences = fixture.bindings()
         preferences.start {}

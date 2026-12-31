@@ -15,7 +15,8 @@ final class CompositionRoot {
 
     private(set) lazy var tools = ToolRuntime(defaults: defaults, catalog: [
         .listeningModes { [unowned self] in self.makeListeningModesTool() },
-        .keepAwake { [unowned self] in self.makeKeepAwakeTool() }
+        .keepAwake { [unowned self] in self.makeKeepAwakeTool() },
+        .systemMonitor { SystemMonitorTool() }
     ])
     private(set) lazy var panelController = WorkbenchPanelController(
         tools: tools, preferences: preferences, activationHandoff: ActivationHandoff()

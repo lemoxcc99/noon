@@ -91,6 +91,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         }
         let top = panel.frame.maxY
         guard let screen = panel.screen, top > screen.visibleFrame.maxY - 65 else { throw CheckFailed.navigation }
+        try await checkMonitor(root, panel: panel, top: top, reopen: clickMenuBar)
         try await checkKeepAwake(root, fixture: fixture, panel: panel, top: top, reopen: clickMenuBar)
         guard root.tools.listeningModes?.shortcuts.saved == .defaultToggle, fixture.keys.actions.count == 1 else {
             throw CheckFailed.recording
@@ -486,6 +487,42 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         let top = screen.visibleFrame.maxY - 28
         let target = panel.map { abs(hud.frame.maxY - top) < 1 ? top : $0.minY - 10 } ?? top
         try await check(hud, name: name, top: target)
+    }
+
+    private func checkMonitor(_ root: CompositionRoot, panel: NSWindow,
+                              top: CGFloat, reopen: () -> Void) async throws {
+        guard let monitor = root.tools.systemMonitor, !monitor.isSampling else { throw CheckFailed.state }
+        click(panel, x: 216, fromTop: 26)
+        try await waitUntil { monitor.history.entries.count >= 2 }
+        guard monitor.isSampling, root.tools.current?.id == .systemMonitor,
+              let sample = monitor.history.latest, sample.cpu != nil, sample.memory != nil, sample.uptime > 0
+        else { throw CheckFailed.state }
+        let height = panel.frame.height
+        try await check(panel, name: "monitor", top: top)
+        root.preferences.theme = .light
+        try await settle()
+        try await check(panel, name: "monitor-light", top: top)
+        root.preferences.theme = .dark
+        try command("k", key: kVK_ANSI_K, in: panel)
+        try await waitUntil { !monitor.isSampling && root.panelController.session.directory != nil }
+        try await settle()
+        try await check(panel, name: "monitor-all", top: top)
+        try keyDown("\u{1b}", key: kVK_Escape, modifiers: [], in: panel)
+        try await waitUntil { monitor.isSampling && !monitor.waitingForSample }
+        try await settle()
+        guard panel.frame.height == height else { throw CheckFailed.state }
+        reopen()
+        try await waitUntil { !panel.isVisible && !monitor.isSampling }
+        try await settle()
+        reopen()
+        try await waitUntil { panel.isVisible && monitor.isSampling }
+        try await settle()
+        click(panel, x: 54, fromTop: 26)
+        try await waitUntil { root.tools.current?.id == .listeningModes && !monitor.isSampling }
+        root.tools.setEnabled(false, for: .systemMonitor)
+        try await settle()
+        guard monitor.history.entries.isEmpty else { throw CheckFailed.state }
+        print("PASS System Monitor readings, appearance, directory, dismissal, reopening, switching and disabling")
     }
 
     private func checkKeepAwake(_ root: CompositionRoot, fixture: ToolFixture, panel: NSWindow,
