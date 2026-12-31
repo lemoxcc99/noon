@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>原生 macOS 菜单栏工具箱</strong><br>
-  一键切换耳机聆听模式，或让 Mac 在闲置时保持唤醒。
+  从菜单栏切换耳机聆听模式、保持 Mac 唤醒，随时查看系统负载。
 </p>
 
 <p align="center">
@@ -15,6 +15,7 @@
   <a href="#安装">安装</a> ·
   <a href="#聆听模式">聆听模式</a> ·
   <a href="#保持唤醒">保持唤醒</a> ·
+  <a href="#系统监控">系统监控</a> ·
   <a href="#隐私">隐私</a> ·
   <a href="README.md">English</a>
 </p>
@@ -64,6 +65,12 @@
 
 屏幕默认可以熄灭，需要时可打开「唤醒期间保持屏幕常亮」。计时结束、停用工具或退出 Noon，系统就会恢复原有的闲置睡眠策略。合盖和手动睡眠仍由 macOS 控制。
 
+## 系统监控
+
+在[从源码构建](#从源码构建)的版本中，点按面板顶部的芯片图标，或在面板中按 **⌘K** 搜索「系统监控」。这里显示 CPU 和 GPU 的占用率与温度、内存用量与压力，以及 Mac 的运行时长。将指针移到任意曲线上，即可对比近一分钟内同一时刻的三项占用率。
+
+仅在监控页打开时采样。暂停或缺测的时段会留空。温度和 GPU 读数取决于机型和驱动支持，记录只保存在本机内存中。
+
 ## 通用设置
 
 打开「设置 → 通用」即可调整以下选项。
@@ -110,6 +117,6 @@ open "build/Noon Dev.app"
 
 ## 致谢与许可
 
-工具注册与菜单栏交互参考了 [Vorssaint](https://github.com/vorssaint/vorssaint-utils)。聆听模式的实现参考了 [pods-control 的 Core Audio 记录](https://github.com/raulgg/pods-control/blob/7c413b6436b6359a4d8156271905338a949545b3/docs/adr/0001-route-aware-listening-mode-control.md)。
+温度测点映射参考了 [Stats](https://github.com/exelban/stats/blob/master/Modules/Sensors/values.swift) 和 Vorssaint。工具注册与菜单栏交互参考了 [Vorssaint](https://github.com/vorssaint/vorssaint-utils)。聆听模式的实现参考了 [pods-control 的 Core Audio 记录](https://github.com/raulgg/pods-control/blob/7c413b6436b6359a4d8156271905338a949545b3/docs/adr/0001-route-aware-listening-mode-control.md)。
 
 Noon 源代码采用 [GNU 通用公共许可证第 3 版或任何后续版本](LICENSE)（`GPL-3.0-or-later`）。该许可不授予 Noon 名称和标志的商标使用权。
