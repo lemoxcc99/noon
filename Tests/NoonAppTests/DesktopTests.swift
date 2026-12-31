@@ -304,8 +304,8 @@ struct DesktopTests {
         try await settle()
         try snapshot(window, name: "general-minimum-en")
 
-        try click(in: window, x: 330, fromTop: 169)
-        try click(in: window, x: 550, fromTop: 310)
+        root.preferences.languageOverride = .simplifiedChinese
+        try click(in: window, x: 550, fromTop: 227)
         try await settle()
         #expect(root.preferences.theme == .dark)
         #expect(AppPreferences(defaults: fixture.defaults).theme == .dark)

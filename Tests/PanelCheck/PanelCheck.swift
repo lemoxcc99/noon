@@ -12,6 +12,17 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     private let appDelegate = AppDelegate()
     private var failures = 0
     private var verifyQuit: (() -> Bool)?
+    private var languageIndex = 0
+
+    @objc private func chooseLanguageItem(_ notification: Notification) {
+        guard let menu = notification.object as? NSMenu else { return }
+        DispatchQueue.main.async {
+            if menu.numberOfItems == AppLanguage.allCases.count + 1 {
+                menu.performActionForItem(at: self.languageIndex)
+            }
+            menu.cancelTrackingWithoutAnimation()
+        }
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         appDelegate.applicationWillTerminate(notification)
@@ -95,6 +106,18 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard let session = root.settingsController?.session,
               session.selection == .general else { throw CheckFailed.navigation }
         let preferences = root.preferences
+        func chooseLanguage(_ language: AppLanguage?) async throws {
+            guard let index = ([nil] + AppLanguage.allCases).firstIndex(of: language) else { throw CheckFailed.language }
+            languageIndex = index
+            let center = NotificationCenter.default
+            center.addObserver(self, selector: #selector(chooseLanguageItem(_:)),
+                               name: NSMenu.didBeginTrackingNotification, object: nil)
+            defer { center.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: nil) }
+            clickSetting(655, 127)
+            // Let AppKit finish dismissing the pop-up before capturing the window.
+            try await waitUntil { preferences.languageOverride == language }
+            try await settle()
+        }
         let systemLanguage = preferences.systemLanguage
         let originalFrame = settings.frame
         let registration = fixture.keys.actions.keys.first
@@ -113,8 +136,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         try await checkMenuOwnership(true)
         try await check(settings, name: "general", top: settingsTop)
-        clickSetting(405, 241)
-        try await settle()
+        try await chooseLanguage(.english)
         guard preferences.languageOverride == .english, settings.title == "Noon Settings",
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "Settings…") != nil,
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "About Noon") != nil,
@@ -124,12 +146,11 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             throw CheckFailed.language
         }
         try await check(settings, name: "general-en", top: settingsTop)
-        clickSetting(470, 345)
+        clickSetting(470, 259)
         try await settle()
         try verifyAppearance(.light)
         try await check(settings, name: "general-en-light", top: settingsTop)
-        clickSetting(405, 194)
-        try await settle()
+        try await chooseLanguage(.simplifiedChinese)
         guard preferences.languageOverride == .simplifiedChinese, settings.title == "Noon 设置",
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "设置…") != nil,
               NSApp.mainMenu?.items.first?.submenu?.item(withTitle: "关于 Noon") != nil,
@@ -141,11 +162,11 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         }
         try await check(settings, name: "general-zh-light", top: settingsTop)
         try verifyAppearance(.light)
-        clickSetting(300, 345)
+        clickSetting(300, 259)
         try await settle()
         try verifyAppearance(.system)
         try await check(settings, name: "general-system", top: settingsTop)
-        clickSetting(640, 345)
+        clickSetting(640, 259)
         try await settle()
         try verifyAppearance(.dark)
         print("PASS live system, light and dark appearance, independent language selection and persistence")
@@ -153,8 +174,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         fixture.keys.press(.defaultToggle)
         try await settle()
         try await checkFeedback("请先连接支持降噪的耳机", name: "language-hud")
-        clickSetting(405, 148)
-        try await settle()
+        try await chooseLanguage(nil)
         guard preferences.languageOverride == nil, preferences.language == systemLanguage,
               AppPreferences(defaults: fixture.defaults).languageOverride == nil,
               settings.frame == originalFrame, root.settingsController?.window === settings,
