@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>A native menu bar toolkit for macOS.</strong><br>
-  Switch listening modes or keep your Mac awake from the menu bar.
+  Switch listening modes, keep your Mac awake and check system load from the menu bar.
 </p>
 
 <p align="center">
@@ -15,6 +15,7 @@
   <a href="#install">Install</a> ·
   <a href="#listening-modes">Listening Modes</a> ·
   <a href="#keep-awake">Keep Awake</a> ·
+  <a href="#system-monitor">System Monitor</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>
@@ -64,6 +65,12 @@ Click **Keep Awake** in the panel and pick a duration to start immediately. Choo
 
 The display can turn off unless you enable **Keep display on while awake**. Noon releases its temporary sleep request when the timer ends, you disable the tool, or you quit. Closing the lid or manually putting the Mac to sleep still works as usual.
 
+## System Monitor
+
+In the [source build](#build-from-source), click the chip icon or press **⌘K** in the panel and search for **System Monitor**. Check CPU and GPU usage and temperatures, memory usage and pressure, and system uptime. Hover over a graph to compare all three usage readings at the same point in the last minute.
+
+Noon samples only while this view is open. A gap marks a pause or a missing reading. Temperature and GPU readings depend on the Mac and its drivers. The graphs stay in memory on your Mac.
+
 ## General settings
 
 Open **Settings → General** to customize Noon.
@@ -110,6 +117,6 @@ Run `./Scripts/bundle-app.sh --release` to build `build/Noon.app`. The two apps 
 
 ## Credits and license
 
-[Vorssaint](https://github.com/vorssaint/vorssaint-utils) inspired Noon’s tool registration and menu bar interactions. The [pods-control Core Audio notes](https://github.com/raulgg/pods-control/blob/7c413b6436b6359a4d8156271905338a949545b3/docs/adr/0001-route-aware-listening-mode-control.md) informed the listening mode implementation.
+[Vorssaint](https://github.com/vorssaint/vorssaint-utils) inspired Noon’s tool registration and menu bar interactions. The [pods-control Core Audio notes](https://github.com/raulgg/pods-control/blob/7c413b6436b6359a4d8156271905338a949545b3/docs/adr/0001-route-aware-listening-mode-control.md) informed the listening mode implementation. The sensor mappings draw on [Stats](https://github.com/exelban/stats/blob/master/Modules/Sensors/values.swift) and Vorssaint.
 
 Noon’s source code is licensed under the [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`). This license grants no trademark rights to the Noon name or logo.

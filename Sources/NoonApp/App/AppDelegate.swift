@@ -27,9 +27,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         root.tools.applicationDidLaunch()
-        if ProcessInfo.processInfo.arguments.contains("--open-settings") {
+        let arguments = ProcessInfo.processInfo.arguments
+        let openMonitor = arguments.contains("--open-monitor")
+        if arguments.contains("--open-settings") {
             root.openSettings()
-        } else if ProcessInfo.processInfo.arguments.contains("--open-panel") {
+        } else if arguments.contains("--open-panel") || openMonitor {
+            if openMonitor { root.tools.select(.systemMonitor) }
             Task { @MainActor in
                 for _ in 0..<12 {
                     if let anchor = root.statusItemController.button?.window, anchor.isVisible, !anchor.frame.isEmpty {

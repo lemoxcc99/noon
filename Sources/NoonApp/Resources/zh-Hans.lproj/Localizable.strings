@@ -126,3 +126,26 @@
 "Keep at least one favorite." = "至少保留一个常用工具。";
 "Unpin a tool to add another." = "请先取消固定一个工具。";
 "Pin up to %d tools. Find the rest under All." = "最多固定 %d 个常用工具，其余可在「全部」中找到。";
+
+/* System Monitor */
+"System Monitor" = "系统监控";
+"CPU and GPU load, temperatures, memory and uptime." = "查看 CPU、GPU 占用与温度、内存和运行时长。";
+"Usage · Last 60s" = "占用率 · 近 60 秒";
+"Sampling…" = "正在采样…";
+"%ds ago" = "%d 秒前";
+"Current usage" = "当前占用率";
+"Temperature unavailable" = "温度暂不可用";
+"Hottest available sensor" = "当前可用测点中的最高温度";
+"Memory" = "内存";
+"RAM" = "内存";
+"Used memory as a share of physical memory." = "已用内存占物理内存的比例。";
+"Used / physical memory" = "已用内存 / 物理内存";
+"Memory pressure" = "内存压力";
+"Normal" = "正常";
+"Elevated" = "较高";
+"Critical" = "紧张";
+"System Uptime" = "系统运行时长";
+"%dd %dh" = "%d 天 %d 小时";
+"%dh %dm" = "%d 小时 %d 分钟";
+"%d min" = "%d 分钟";
+"< 1 min" = "不足 1 分钟";
