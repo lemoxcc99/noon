@@ -162,6 +162,17 @@ struct LocalizationTests {
                     "Used by the switch and shortcut.", "Keeping awake", "Until %@", "Until %@ tomorrow",
                     "Keep awake when Noon starts",
                     "Start once for the default duration when Noon opens.",
+                    "All",
+                    "Back",
+                    "Search tools",
+                    "Clear search",
+                    "No matching tools",
+                    "Other tools",
+                    "Pin to the toolbar",
+                    "Unpin from the toolbar",
+                    "Keep at least one favorite.",
+                    "Unpin a tool to add another.",
+                    "Pin up to %d tools. Find the rest under All.",
                     "End time", "Today", "Tomorrow", "Start", "Apply"] + errors.map(\.messageKey)
                     + AwakeDuration.allCases.map(\.titleKey)
         for key in keys {

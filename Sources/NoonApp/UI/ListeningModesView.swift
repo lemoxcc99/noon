@@ -13,7 +13,6 @@ extension ListeningModesTool {
 
 struct ListeningModesView: View {
     @Environment(\.noonLanguage) private var localized
-    @Environment(\.noonToolPickerVisible) private var hasPicker
     let tool: ListeningModesTool
     let showShortcuts: () -> Void
     private var status: ListeningStatus { tool.status }
@@ -25,8 +24,9 @@ struct ListeningModesView: View {
             HStack(spacing: 11) {
                 Image(systemName: "headphones")
                     .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 24, weight: .medium))
-                    .frame(width: 32)
+                    .font(.system(size: 21, weight: .medium))
+                    .frame(width: 36, height: 36)
+                    .background(NoonPalette.ink.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityHidden(true)
                 if status.issue == nil, let device = status.device {
                     VStack(alignment: .leading, spacing: 3) {
@@ -47,7 +47,6 @@ struct ListeningModesView: View {
                 ShortcutHint(id: .listeningModes, labelKey: "Listening Modes Shortcut",
                              bindings: tool.shortcuts, action: showShortcuts)
             }
-            .padding(.trailing, hasPicker ? 0 : 29)
             .frame(minHeight: 36)
 
             if let device = status.device, status.issue == nil {

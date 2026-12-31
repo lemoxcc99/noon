@@ -114,3 +114,15 @@
 
 "Keep awake when Noon starts" = "启动 Noon 时保持唤醒";
 "Start once for the default duration when Noon opens." = "每次启动 Noon 时，按默认时长开启一次。";
+
+"All" = "全部";
+"Back" = "返回";
+"Search tools" = "搜索工具";
+"Clear search" = "清空搜索";
+"No matching tools" = "未找到相关工具";
+"Other tools" = "其他工具";
+"Pin to the toolbar" = "固定到常用栏";
+"Unpin from the toolbar" = "取消固定";
+"Keep at least one favorite." = "至少保留一个常用工具。";
+"Unpin a tool to add another." = "请先取消固定一个工具。";
+"Pin up to %d tools. Find the rest under All." = "最多固定 %d 个常用工具，其余可在「全部」中找到。";

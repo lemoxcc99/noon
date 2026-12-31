@@ -28,6 +28,15 @@ struct AwakeSession: Equatable {
     let duration: AwakeDuration? // nil for a specific end time
     let end: Date? // nil for an indefinite session
 
+    private let startedAt = Date()
+
+    func remainingFraction(at date: Date) -> Double {
+        guard let end else { return 1 }
+        let length = end.timeIntervalSince(startedAt)
+        guard length > 0 else { return 0 }
+        return min(1, max(0, end.timeIntervalSince(date) / length))
+    }
+
     func countdown(at date: Date) -> String? {
         guard let end else { return nil }
         // A SwiftUI timeline can deliver a sample from just before a preset change.

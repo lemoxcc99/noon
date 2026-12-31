@@ -38,7 +38,6 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         self.hostingContainer = HostingContainer(rootView: WorkbenchView(session: session), preferences: preferences)
         super.init()
 
-        session.onClose = { [weak self] in self?.dismiss(restorePreviousApp: true) }
         session.onResize = { [weak self] height in self?.requestResize(to: height) }
         panel.delegate = self
         panel.contentView = hostingContainer
@@ -100,6 +99,7 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         removeEventMonitors()
         openedOverFullScreen = false
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: nil)
+        session.closeDirectory(resume: false)
         session.tools.setPanelVisible(false)
 
         panel.orderOut(nil)
@@ -223,11 +223,26 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
     private func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
         guard panel.isVisible,
               event.window === panel || (event.window == nil && panel.isKeyWindow) else { return event }
+        if let client = panel.firstResponder as? NSTextInputClient, client.hasMarkedText() { return event }
         let significantModifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-
-        if let inputClient = panel.firstResponder as? NSTextInputClient, inputClient.hasMarkedText() {
-            return event
+        if event.keyCode == kVK_ANSI_K, significantModifiers == .command, session.tools.enabled.count > 1 {
+            if !event.isARepeat {
+                if session.directory == nil { session.openDirectory() } else { session.closeDirectory() }
+            }
+            return nil
         }
+        if let directory = session.directory, significantModifiers.isEmpty {
+            switch Int(event.keyCode) {
+            case kVK_Escape: session.escapeDirectory()
+            case kVK_UpArrow: directory.move(by: -1)
+            case kVK_DownArrow: directory.move(by: 1)
+            case kVK_Return, kVK_ANSI_KeypadEnter:
+                if let id = directory.highlighted { session.select(id) }
+            default: return event
+            }
+            return nil
+        }
+
         if event.keyCode == kVK_Tab, significantModifiers == .control || significantModifiers == [.control, .shift] {
             let entries = session.tools.enabled
             guard entries.count > 1, let index = entries.firstIndex(where: { $0.id == session.current?.id })

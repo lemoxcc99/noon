@@ -18,6 +18,7 @@ extension ToolRuntime {
 }
 
 extension KeepAwakeTool: NoonTool {
+    var activityEnd: Date? { session?.end }
     var shortcutBindings: ShortcutBindings? { shortcuts }
     var settingsContent: AnyView? { AnyView(KeepAwakeSettings(tool: self)) }
 

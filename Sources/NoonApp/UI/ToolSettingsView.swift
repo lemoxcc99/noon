@@ -123,8 +123,13 @@ struct ToolSettingsView: View {
     }
 
     private var catalog: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            heading(localized("Manage Tools"), localized("Show the tools you use in the menu bar."))
+        let showFavorites = tools.enabled.count > 2
+        let pinned = Set(tools.favorites.map(\.id))
+        let detail = showFavorites
+            ? String(format: localized("Pin up to %d tools. Find the rest under All."), ToolRuntime.favoriteLimit)
+            : localized("Show the tools you use in the menu bar.")
+        return VStack(alignment: .leading, spacing: 0) {
+            heading(localized("Manage Tools"), detail)
             VStack(spacing: 0) {
                 ForEach(tools.catalog) { entry in
                     HStack(spacing: 12) {
@@ -143,6 +148,9 @@ struct ToolSettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .help(localized("Open tool settings"))
+                        if showFavorites && tools.isEnabled(entry.id) {
+                            pinButton(entry, pinned: pinned)
+                        }
                         enableSwitch(entry)
                         Button { session.select(.tool(entry.id)) } label: {
                             Image(systemName: "chevron.right")
@@ -160,6 +168,26 @@ struct ToolSettingsView: View {
             }
             .settingsGroup()
         }
+    }
+
+    private func pinButton(_ entry: ToolRegistration, pinned: Set<ToolID>) -> some View {
+        let selected = pinned.contains(entry.id)
+        let allowed = selected ? pinned.count > 1 : pinned.count < ToolRuntime.favoriteLimit
+        let action = localized(selected ? "Unpin from the toolbar" : "Pin to the toolbar")
+        let reason = localized(selected ? "Keep at least one favorite." : "Unpin a tool to add another.")
+        return Button { tools.toggleFavorite(entry.id) } label: {
+            Image(systemName: selected ? "pin.fill" : "pin")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(selected ? NoonPalette.accentBlue : NoonPalette.mute)
+                .frame(width: 28, height: 28)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .disabled(!allowed)
+        .opacity(allowed ? 1 : 0.5)
+        .help(allowed ? action : reason)
+        .accessibilityIdentifier("noon.favorite.\(entry.id.rawValue)")
+        .accessibilityLabel(action + " " + localized(entry.titleKey))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var shortcuts: some View {

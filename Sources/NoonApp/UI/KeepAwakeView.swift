@@ -4,7 +4,6 @@ import SwiftUI
 
 struct KeepAwakeView: View {
     @Environment(\.noonLanguage) private var localized
-    @Environment(\.noonToolPickerVisible) private var hasPicker
     @ViewState private var editingEnd = false
     @ViewState private var endTime = Date()
     let tool: KeepAwakeTool
@@ -13,11 +12,6 @@ struct KeepAwakeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: tool.isEngaged ? "sun.max.fill" : "sun.max")
-                    .font(.system(size: 23, weight: .medium))
-                    .foregroundStyle(tool.isEngaged ? NoonPalette.sun : NoonPalette.mute)
-                    .frame(width: 32)
-                    .accessibilityHidden(true)
                 status
                 Spacer(minLength: 0)
                 ShortcutHint(id: .keepAwake, labelKey: "Keep Awake Shortcut",
@@ -35,7 +29,6 @@ struct KeepAwakeView: View {
                 .accessibilityIdentifier("noon.keepAwake.toggle")
             }
             .frame(minHeight: 36)
-            .padding(.trailing, hasPicker ? 0 : 29)
 
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                 GridRow {
@@ -68,37 +61,55 @@ struct KeepAwakeView: View {
         }
     }
 
-    private var status: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if let session = tool.session, let end = session.end {
-                if tool.panelVisible {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        countdown(session, end: end, at: context.date)
-                    }
-                    .id(end)
-                } else {
-                    countdown(session, end: end, at: .now)
+    @ViewBuilder private var status: some View {
+        if tool.panelVisible, let end = tool.session?.end {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                indicator(at: context.date)
+            }
+            .id(end)
+        } else {
+            indicator(at: .now)
+        }
+    }
+
+    private func indicator(at date: Date) -> some View {
+        let active = tool.isEngaged
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(active ? NoonPalette.sun.opacity(0.24) : NoonPalette.hairline, lineWidth: 2)
+                if let session = tool.session {
+                    Circle()
+                        .trim(from: 0, to: session.remainingFraction(at: date))
+                        .stroke(NoonPalette.sun, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                Image(systemName: "sun.max")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(active ? NoonPalette.sun : NoonPalette.mute)
+            }
+            .frame(width: 34, height: 34)
+            .padding(1)
+            .accessibilityHidden(true)
+            if let session = tool.session, let end = session.end, let time = session.countdown(at: date) {
+                ViewThatFits(in: .horizontal) {
+                    statusText(localized("Keep Awake"), time + " · " + endLabel(end)).fixedSize()
+                    statusText(time, endLabel(end))
                 }
             } else {
-                Text(localized(tool.isEngaged ? "Keeping awake" : hasPicker ? "Prevent idle sleep" : "Keep Awake"))
-                caption(tool.isEngaged ? localized("Until stopped") :
+                statusText(localized("Keep Awake"), active ? localized("Until stopped") :
                     String(format: localized("Default · %@"), localized(tool.defaultDuration.titleKey)))
             }
         }
-        .font(.system(size: 14, weight: .semibold))
-        .lineLimit(1)
-        .minimumScaleFactor(0.83)
     }
 
-    private func countdown(_ session: AwakeSession, end: Date, at date: Date) -> some View {
+    private func statusText(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: session.countdown(at: date) ?? "").monospacedDigit()
-            caption(endLabel(end))
+            Text(title).font(.system(size: 14, weight: .semibold))
+            Text(detail).font(.system(size: 11.5)).foregroundStyle(NoonPalette.mute)
         }
-    }
-
-    private func caption(_ text: String) -> some View {
-        Text(text).font(.system(size: 11.5, weight: .regular)).foregroundStyle(NoonPalette.mute)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
     }
 
     private func endLabel(_ date: Date) -> String {

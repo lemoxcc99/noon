@@ -26,6 +26,7 @@ struct ToolRegistration: Identifiable {
 @MainActor
 protocol NoonTool: AnyObject {
     var isEngaged: Bool { get }
+    var activityEnd: Date? { get }
     var shortcutBindings: ShortcutBindings? { get }
     var settingsContent: AnyView? { get }
     func contextMenuItems(in language: AppLanguage) -> [NSMenuItem]
@@ -39,6 +40,7 @@ protocol NoonTool: AnyObject {
 extension NoonTool {
     func applicationDidLaunch() {}
     var isEngaged: Bool { false }
+    var activityEnd: Date? { nil }
     var shortcutBindings: ShortcutBindings? { nil }
     var settingsContent: AnyView? { nil }
     func contextMenuItems(in language: AppLanguage) -> [NSMenuItem] { [] }
@@ -52,6 +54,9 @@ final class ToolRuntime {
     private var active: [ToolID: any NoonTool] = [:]
     private(set) var panelVisible = false
     private var selectedID: ToolID?
+    private static let favoritesKey = "panel.favoriteTools"
+    static let favoriteLimit = 5
+    private var favoriteIDs: [ToolID]?
 
     var isEmpty: Bool { active.isEmpty }
     var enabled: [ToolRegistration] { catalog.filter { isEnabled($0.id) } }
@@ -62,6 +67,7 @@ final class ToolRuntime {
         precondition(Set(catalog.map(\.id)).count == catalog.count, "Each tool needs a unique ID")
         self.defaults = defaults
         self.catalog = catalog
+        favoriteIDs = defaults.stringArray(forKey: Self.favoritesKey)?.map(ToolID.init(rawValue:))
         for entry in catalog where defaults.object(forKey: entry.id.preference) as? Bool ?? true {
             activate(entry)
         }
@@ -87,6 +93,33 @@ final class ToolRuntime {
             }
         }
         defaults.set(enabled, forKey: id.preference)
+    }
+
+    // Until customized, follow the enabled catalog. Hiding a tool temporarily
+    // does not change the user's saved order.
+    var favorites: [ToolRegistration] {
+        let entries = enabled
+        guard entries.count > 2, let favoriteIDs else { return Array(entries.prefix(Self.favoriteLimit)) }
+        var seen = Set<ToolID>()
+        let pinned = favoriteIDs.compactMap { id -> ToolRegistration? in
+            guard seen.insert(id).inserted else { return nil }
+            return entries.first { $0.id == id }
+        }
+        return pinned.isEmpty ? Array(entries.prefix(1)) : Array(pinned.prefix(Self.favoriteLimit))
+    }
+
+    func toggleFavorite(_ id: ToolID) {
+        guard enabled.count > 2, isEnabled(id) else { return }
+        var ids = favorites.map(\.id)
+        if let index = ids.firstIndex(of: id) {
+            guard ids.count > 1 else { return }
+            ids.remove(at: index)
+        } else {
+            guard ids.count < Self.favoriteLimit else { return }
+            ids.append(id)
+        }
+        favoriteIDs = ids
+        defaults.set(ids.map(\.rawValue), forKey: Self.favoritesKey)
     }
 
     func select(_ id: ToolID) {

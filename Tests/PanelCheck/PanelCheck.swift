@@ -292,7 +292,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         }
         try await check(panel, name: "back", top: top)
 
-        click(panel, x: 280, fromTop: 34)
+        click(panel, x: 309, fromTop: 34)
         try await settle()
         guard settings.isVisible, !controller.isVisible else { throw CheckFailed.navigation }
         guard root.settingsController?.session.selection == .shortcuts else { throw CheckFailed.navigation }
@@ -348,7 +348,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
               root.settingsController?.window === settings else { throw CheckFailed.settingsKey }
         clickMenuBar()
         try await settle()
-        click(panel, x: 280, fromTop: 34)
+        click(panel, x: 309, fromTop: 34)
         try await settle()
         guard !controller.isVisible, settings.isVisible, session.selection == .shortcuts,
               root.settingsController?.window === settings else { throw CheckFailed.navigation }
@@ -410,7 +410,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard tool.device?.mode == .noiseCancellation else { throw CheckFailed.toggle }
         try await checkFeedback(root.preferences.language(ListeningMode.noiseCancellation.titleKey), name: "noise-hud", avoiding: panel.frame)
 
-        click(panel, x: 333, fromTop: 34)
+        try keyDown("\u{1b}", key: kVK_Escape, modifiers: [], in: panel)
         try await settle()
         guard !controller.isVisible else { throw CheckFailed.navigation }
         fixture.keys.press(.defaultToggle)
@@ -429,7 +429,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         guard panel.frame == readyFrame else { throw CheckFailed.state }
         try await check(panel, name: "long-shortcut", top: top)
         settings.appearance = NSAppearance(named: .aqua)
-        click(panel, x: 280, fromTop: 34)
+        click(panel, x: 309, fromTop: 34)
         try await settle()
         guard settings.isVisible, !controller.isVisible else { throw CheckFailed.navigation }
         try await check(settings, name: "long-recorded", top: settingsTop)
@@ -455,7 +455,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await settle()
         try await check(panel, name: "reopened", top: top)
 
-        click(panel, x: 333, fromTop: 34)
+        clickMenuBar()
         try await settle()
         guard !controller.isVisible else { throw CheckFailed.navigation }
         fixture.keys.press(.defaultToggle)
@@ -509,7 +509,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
             }
         }
         try await check(panel, name: "both", top: top)
-        try await tap(233, 28)
+        try await tap(236, 26)
         try await verifySelection(.keepAwake)
         try await check(panel, name: "awake", top: top)
         try await tap(319, 80)
@@ -524,7 +524,22 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         try await verifySelection(.listeningModes)
         guard awake.session == timed else { throw CheckFailed.state }
         try await check(panel, name: "awake-background", top: top)
-        try await tap(333, 28)
+        try command("k", key: kVK_ANSI_K, in: panel)
+        try await waitUntil { root.panelController.session.directory != nil && panel.firstResponder is NSTextView }
+        try await settle()
+        guard panel.isKeyWindow, awake.session == timed else { throw CheckFailed.focus }
+        try await check(panel, name: "directory", top: top)
+        try keyDown("k", key: kVK_ANSI_K, modifiers: [], in: panel)
+        try await settle()
+        guard root.panelController.session.directory?.query == "k" else { throw CheckFailed.focus }
+        try keyDown("\u{1b}", key: kVK_Escape, modifiers: [], in: panel)
+        try await settle()
+        guard root.panelController.session.directory?.query == "" else { throw CheckFailed.navigation }
+        try keyDown("\u{1b}", key: kVK_Escape, modifiers: [], in: panel)
+        try await settle()
+        guard panel.isVisible, root.panelController.session.directory == nil else { throw CheckFailed.navigation }
+        reopen()
+        try await settle()
         guard !panel.isVisible, awake.session == timed else { throw CheckFailed.navigation }
         fixture.keys.press(.defaultKeepAwake)
         try await settle()
@@ -611,8 +626,12 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     }
 
     private func command(_ text: String, key: Int, in window: NSWindow) throws {
+        try keyDown(text, key: key, modifiers: .command, in: window)
+    }
+
+    private func keyDown(_ text: String, key: Int, modifiers: NSEvent.ModifierFlags, in window: NSWindow) throws {
         guard let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: .command,
+            with: .keyDown, location: .zero, modifierFlags: modifiers,
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
             characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: UInt16(key)
         ) else { throw CheckFailed.navigation }
