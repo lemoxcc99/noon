@@ -37,7 +37,7 @@ You’ll need an **Apple silicon Mac running macOS 15 or later**. Listening Mode
 2. Open the disk image and drag **Noon** into **Applications**. Eject the disk image, then open **Noon** from **Applications**. Look for its icon in the menu bar.
 3. For Listening Modes, select your headphones as your Mac’s sound output. Press **⌃⇧N** to switch modes.
 
-Noon uses an ad hoc signature. Apple hasn’t notarized the app. If macOS blocks the first launch, review [Apple’s guidance](https://support.apple.com/en-us/102445) or [build from source](#build-from-source).
+**If Apple can’t verify Noon on first launch**, click **Done**. Noon uses an ad hoc signature and hasn’t been notarized by Apple. Only if you trust the download, open **System Settings → Privacy & Security**, find Noon under **Security** and choose **Open Anyway**. This option is available for about an hour after the launch attempt. See [Apple’s instructions](https://support.apple.com/en-us/guide/mac-help/mh40616/mac) or [build from source](#build-from-source).
 
 ## Listening Modes
 
