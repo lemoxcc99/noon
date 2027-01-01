@@ -19,6 +19,7 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
     private weak var lastAnchorButton: NSStatusBarButton?
+    private var automaticDismissalTime: TimeInterval?
     private(set) var openedOverFullScreen = false
 
     var onVisibilityChanged: ((Bool) -> Void)?
@@ -46,12 +47,18 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
     func toggle(anchoredTo button: NSStatusBarButton?) {
         if isVisible {
             dismiss(restorePreviousApp: true)
-        } else {
-            show(anchoredTo: button)
+            return
         }
+
+        // Focus loss or the global monitor may already have closed the panel for
+        // this press. A forwarded status action can originate in another window.
+        if let automaticDismissalTime, let press = NSApp.currentEvent,
+           press.type == .leftMouseDown, press.timestamp <= automaticDismissalTime { return }
+        show(anchoredTo: button)
     }
 
     func show(anchoredTo button: NSStatusBarButton?) {
+        automaticDismissalTime = nil
         if let button {
             lastAnchorButton = button
         }
@@ -96,6 +103,9 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
             return
         }
 
+        if !restorePreviousApp {
+            automaticDismissalTime = ProcessInfo.processInfo.systemUptime
+        }
         removeEventMonitors()
         openedOverFullScreen = false
         NotificationCenter.default.removeObserver(self, name: NSWindow.didMoveNotification, object: nil)
@@ -139,7 +149,16 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        let primaryPress = NSEvent.pressedMouseButtons & 1 != 0 &&
+            NSEvent.modifierFlags.isDisjoint(with: [.control, .command])
+        handleOutsideInteraction(at: primaryPress ? NSEvent.mouseLocation : nil)
+    }
+
+    func handleOutsideInteraction(at point: NSPoint?) {
         guard panel.isVisible else { return }
+        // Let the status button toggle the panel even if it receives a new
+        // timestamp when the system forwards this press.
+        if let point, lastAnchorButton?.window?.frame.contains(point) == true { return }
         dismiss(restorePreviousApp: false)
     }
 
@@ -216,8 +235,8 @@ final class WorkbenchPanelController: NSObject, NSWindowDelegate {
         } else {
             point = NSEvent.mouseLocation
         }
-        guard !panel.frame.contains(point), anchor?.frame.contains(point) != true else { return }
-        dismiss(restorePreviousApp: false)
+        guard !panel.frame.contains(point) else { return }
+        handleOutsideInteraction(at: point)
     }
 
     private func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
