@@ -88,6 +88,52 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
         if !controller.openedOverFullScreen {
             guard NSApp.isActive, panel.isKeyWindow else { throw CheckFailed.navigation }
             print("PASS status item click activated Noon and focused the panel")
+
+            func checkCloseAndReopen() async throws {
+                try await settle()
+                guard !panel.isVisible, !root.tools.panelVisible, !root.statusItemController.isPanelVisible
+                else { throw CheckFailed.statusItemToggle }
+
+                clickMenuBar()
+                try await waitUntil { panel.isKeyWindow && root.tools.panelVisible }
+            }
+
+            // Either automatic dismissal can run before the queued status action.
+            clickMenuBar()
+            panel.resignKey()
+            try await checkCloseAndReopen()
+            clickMenuBar()
+            controller.handleOutsideInteraction(at: NSPoint(x: panel.frame.midX, y: panel.frame.minY - 10))
+            try await checkCloseAndReopen()
+
+            // A forwarded action can have a different event window from its sender.
+            do {
+                var forwarded = false
+                let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+                    guard event.windowNumber == panel.windowNumber, let action = button.action else { return event }
+                    forwarded = button.sendAction(action, to: button.target)
+                    return nil
+                }
+                defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+                click(panel, x: 10, fromTop: 10)
+                panel.resignKey()
+                try await checkCloseAndReopen()
+                guard forwarded else { throw CheckFailed.missingStatusItem }
+            }
+
+            // The system may deliver a new mouse-down timestamp when forwarding the same press.
+            guard let anchor = button.window?.frame else { throw CheckFailed.missingStatusItem }
+            controller.handleOutsideInteraction(at: NSPoint(x: anchor.midX, y: anchor.midY))
+            try await Task.sleep(for: .milliseconds(36))
+            clickMenuBar()
+            try await checkCloseAndReopen()
+
+            // A new press after a separate focus loss must still open the panel immediately.
+            panel.resignKey()
+            clickMenuBar()
+            try await settle()
+            guard panel.isVisible, panel.isKeyWindow, root.tools.panelVisible else { throw CheckFailed.reopen }
+            print("PASS a queued status click closes once and a fresh click reopens immediately")
         }
         let top = panel.frame.maxY
         guard let screen = panel.screen, top > screen.visibleFrame.maxY - 65 else { throw CheckFailed.navigation }
@@ -617,7 +663,7 @@ final class PanelCheck: NSObject, NSApplicationDelegate {
     }
 
     private enum CheckFailed: Error {
-        case activation, about, appearance
+        case activation, about, appearance, statusItemToggle
         case language, login, missingStatusItem, missingPanel, navigation, capture, state, toggle, recording, reopen
         case shortcutFeedback, lostFocus, timedOut, quit, focus, settingsKey, closeKey
     }
